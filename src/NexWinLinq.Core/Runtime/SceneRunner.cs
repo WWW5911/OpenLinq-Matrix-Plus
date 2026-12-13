@@ -30,6 +30,8 @@ public sealed class SceneRunner : IDisposable
 
     private ProfileConfigV2? _profile;
     private bool _disposed;
+    private bool _paused;
+    private int _intervalMs = 1000;
 
     /// <summary>Frames per second for animated content (kept modest for device headroom and low footprint).</summary>
     public int AnimationFps { get; set; } = 8;
@@ -57,10 +59,37 @@ public sealed class SceneRunner : IDisposable
         {
             _profile = profile;
             interval = ComputeIntervalMs(profile);
+            _intervalMs = interval;
         }
         // Pause any running animation timer so an in-flight tick cannot race the
         // switch, render the new profile immediately (never skipped), then resume.
         _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        RenderCurrent(force: true);
+        bool paused;
+        lock (_lock) paused = _paused;
+        if (interval != Timeout.Infinite && !paused)
+            _timer.Change(interval, interval);
+    }
+
+    /// <summary>
+    /// Stop the scene render loop so another source (e.g. an animation player)
+    /// can own the device without the scene re-pushing its frame over the top.
+    /// </summary>
+    public void Pause()
+    {
+        lock (_lock) _paused = true;
+        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>Resume the scene render loop and immediately restore the current scene.</summary>
+    public void Resume()
+    {
+        int interval;
+        lock (_lock)
+        {
+            _paused = false;
+            interval = _intervalMs;
+        }
         RenderCurrent(force: true);
         if (interval != Timeout.Infinite)
             _timer.Change(interval, interval);

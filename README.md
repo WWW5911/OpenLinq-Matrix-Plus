@@ -42,6 +42,9 @@ dotnet run --project src/NexWinLinq.App -- --selftest   # headless view-tree smo
   and fan usually need the app run elevated).
 - **Profiles** — portable schema-v2 JSON, shared with the Linux version. See
   [docs/profile-format.md](docs/profile-format.md) and `samples/`.
+- **Animations** — import authored per-pixel frame sequences and play them
+  (preview at full speed; device playback opt-in and capped). See
+  [docs/animation-format.md](docs/animation-format.md) and `samples/sakura_frames.json`.
 - **MCP server** — see [docs/mcp-server.md](docs/mcp-server.md).
 
 ## Hardware note

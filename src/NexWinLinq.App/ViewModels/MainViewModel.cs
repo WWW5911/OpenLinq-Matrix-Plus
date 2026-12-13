@@ -12,6 +12,7 @@ using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering;
+using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
 using NexWinLinq.Core.Runtime;
@@ -22,8 +23,11 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly DeviceWorker _worker;
     private readonly SceneRunner _runner;
+    private readonly AnimationPlayer _animPlayer;
     private Func<ProfileConfigV2> _sceneFactory;
     private bool _suppressReapply;
+    private FrameAnimation? _animation;
+    private bool _runnerPausedForAnimation;
 
     /// <summary>Set by the View: prompt for a file to open, returning its path or null if cancelled.</summary>
     public Func<Task<string?>>? RequestOpenPath { get; set; }
@@ -43,6 +47,9 @@ public partial class MainViewModel : ObservableObject
         _runner.FrameRendered += OnFrameRendered;
         _runner.RenderError += msg => Dispatcher.UIThread.Post(() => ErrorText = msg);
 
+        _animPlayer = new AnimationPlayer(_worker);
+        _animPlayer.FrameReady += OnAnimationFrame;
+
         _sceneFactory = () => ScenePresets.Clock(color: FgColorHex);
         ReapplyScene();
 
@@ -54,6 +61,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ApplyEditorProfile(ProfileConfigV2 profile)
     {
+        EnsureAnimationStopped();
         _sceneFactory = () => profile;
         SceneName = "Editor";
         _suppressReapply = true;
@@ -84,6 +92,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _textInput = "SAKURA";
     [ObservableProperty] private HorizontalAlignment _selectedAlign = HorizontalAlignment.Center;
     [ObservableProperty] private bool _rainbowEnabled;
+
+    [ObservableProperty] private bool _animationLoaded;
+    [ObservableProperty] private bool _animationPlaying;
+    [ObservableProperty] private bool _playAnimationOnDevice;
+    [ObservableProperty] private string _animationInfo = "No animation loaded.";
 
     partial void OnRainbowEnabledChanged(bool value)
     {
@@ -144,8 +157,104 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex) { ErrorText = $"Import failed: {ex.Message}"; }
     }
 
+    // ---- animation --------------------------------------------------------
+
+    [RelayCommand]
+    private async Task ImportAnimation()
+    {
+        if (RequestOpenPath is null) return;
+        try
+        {
+            ErrorText = null;
+            string? path = await RequestOpenPath();
+            if (path is null) return;
+            string json = await File.ReadAllTextAsync(path);
+            var animation = FrameAnimationLoader.Load(json);
+            _animPlayer.Stop();
+            AnimationPlaying = false;
+            _animation = animation;
+            AnimationLoaded = true;
+            AnimationInfo = $"{Path.GetFileName(path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
+            // Hold the scene loop and show the first frame; nothing is pushed to
+            // the device until Play (and only then if "play on panel" is on).
+            PauseRunnerForAnimation();
+            UpdatePreview(animation.DeviceFrames[0]);
+            SceneName = "Animation (ready)";
+        }
+        catch (Exception ex) { ErrorText = $"Animation import failed: {ex.Message}"; }
+    }
+
+    [RelayCommand]
+    private void PlayAnimation()
+    {
+        if (_animation is null) return;
+        TryRun(() =>
+        {
+            PauseRunnerForAnimation();
+            _animPlayer.Play(_animation, PlayAnimationOnDevice);
+            AnimationPlaying = true;
+            SceneName = "Animation (playing)";
+        });
+    }
+
+    [RelayCommand]
+    private void StopAnimation()
+    {
+        _animPlayer.Stop();
+        AnimationPlaying = false;
+        ResumeRunnerIfPaused();              // restore the previous scene on the panel
+        SceneName = "Animation (ready)";
+    }
+
+    [RelayCommand]
+    private void MirrorAnimation()
+    {
+        if (_animation is null) return;
+        bool wasPlaying = AnimationPlaying;
+        _animPlayer.Stop();
+        AnimationPlaying = false;
+        _animation = _animation.MirroredHorizontally();
+        UpdatePreview(_animation.DeviceFrames[0]);
+        if (wasPlaying) PlayAnimation();
+    }
+
+    partial void OnPlayAnimationOnDeviceChanged(bool value)
+    {
+        if (AnimationPlaying && _animation is not null)
+            _animPlayer.Play(_animation, value);   // restart with the new target
+    }
+
+    /// <summary>Stop any animation and hand the panel back to the scene loop. Called by every scene change.</summary>
+    private void EnsureAnimationStopped()
+    {
+        if (_animPlayer.IsPlaying) { _animPlayer.Stop(); AnimationPlaying = false; }
+        ResumeRunnerIfPaused();
+    }
+
+    private void PauseRunnerForAnimation()
+    {
+        if (_runnerPausedForAnimation) return;
+        _runner.Pause();
+        _runnerPausedForAnimation = true;
+    }
+
+    private void ResumeRunnerIfPaused()
+    {
+        if (!_runnerPausedForAnimation) return;
+        _runnerPausedForAnimation = false;
+        _runner.Resume();
+    }
+
+    private void OnAnimationFrame(byte[] deviceFrame)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            UpdatePreview(deviceFrame);
+            RenderInfo = $"animation  playing={AnimationPlaying}  onDevice={PlayAnimationOnDevice}";
+        });
+
     private void ApplyImportedProfile(ProfileConfigV2 profile, string label)
     {
+        EnsureAnimationStopped();
         _sceneFactory = () => profile;
         SceneName = label.Length == 0 ? "Imported" : label;
         _suppressReapply = true;
@@ -186,6 +295,7 @@ public partial class MainViewModel : ObservableObject
 
     private void SetScene(string name, Func<ProfileConfigV2> factory)
     {
+        EnsureAnimationStopped();
         SceneName = name;
         _sceneFactory = factory;
         ReapplyScene();
@@ -268,6 +378,7 @@ public partial class MainViewModel : ObservableObject
 
     public void Shutdown()
     {
+        try { _animPlayer.Dispose(); } catch { }
         try { _runner.Dispose(); } catch { }
         try { _worker.StatusChanged -= OnStatusChanged; _worker.Stop(); } catch { }
     }
