@@ -1,86 +1,72 @@
 using HidSharp;
+using HidSharp.Reports.Input;
 using NexWinLinq.Core.Protocol;
 
 namespace NexWinLinq.Core.Hardware;
 
 /// <summary>
-/// Windows HID transport for the Matrix900 using HidSharp — the same library
-/// the official Phanteks NexLinq application ships. Replaces the Linux hidraw
-/// transport (src/nextuxlinq/transport.py).
+/// Windows HID transport for the Matrix900 using HidSharp — the library the
+/// official Phanteks NexLinq app ships. Replicates the official transport model
+/// (LibPhanteks.LedMaster900): fire-and-forget writes plus a HidSharp
+/// <see cref="HidDeviceInputReceiver"/> that surfaces the device's input reports
+/// (per-chunk acknowledgements) through <see cref="InputReceived"/>. Using the
+/// receiver — rather than a manual stream.Read on another thread — is required:
+/// concurrent manual Read/Write on one HidStream starves the ack path and the
+/// upload stalls after the first frame.
 /// </summary>
 public sealed class HidConnection : IReportConnection
 {
-    private readonly HidDevice _device;
-    private HidStream? _stream;
+    private readonly HidStream _stream;
+    private readonly HidDeviceInputReceiver? _receiver;
+    private readonly int _inputLength;
+
+    public event Action<byte[]>? InputReceived;
 
     public HidConnection(HidDevice device)
     {
-        _device = device ?? throw new ArgumentNullException(nameof(device));
+        ArgumentNullException.ThrowIfNull(device);
         var config = new OpenConfiguration();
-        // Shared, non-exclusive access (the official app and this must coexist with the OS HID stack).
         config.SetOption(OpenOption.Exclusive, false);
-        _stream = _device.Open(config);
-    }
+        _stream = device.Open(config);
+        _inputLength = device.GetMaxInputReportLength();
+        if (_inputLength <= 0) _inputLength = Matrix900.HidReportSize;
 
-    public byte[]? Transact(byte[] report, TimeSpan timeout)
-    {
-        var stream = _stream ?? throw new InvalidOperationException("HID connection is closed.");
-        if (report.Length != Matrix900.HidReportSize)
-            throw new ArgumentException($"HID report must be exactly {Matrix900.HidReportSize} bytes.", nameof(report));
-
-        stream.Write(report);
-
-        int ms = (int)Math.Clamp(timeout.TotalMilliseconds, 1, int.MaxValue);
-        stream.ReadTimeout = ms;
-
-        var buffer = new byte[Matrix900.HidReportSize];
         try
         {
-            int read = stream.Read(buffer, 0, buffer.Length);
-            if (read <= 0)
-                return null;
-            if (read == buffer.Length)
-                return buffer;
-            var trimmed = new byte[read];
-            Array.Copy(buffer, trimmed, read);
-            return trimmed;
+            var descriptor = device.GetReportDescriptor();
+            _receiver = descriptor.CreateHidDeviceInputReceiver();
+            _receiver.Received += OnReceived;
+            _receiver.Start(_stream);
         }
-        catch (TimeoutException)
+        catch
         {
-            return null;
+            _receiver = null; // some stacks cannot build a receiver; uploads will time out and reconnect
+        }
+    }
+
+    private void OnReceived(object? sender, EventArgs e)
+    {
+        if (_receiver is null) return;
+        var buffer = new byte[_inputLength];
+        while (_receiver.TryRead(buffer, 0, out _))
+        {
+            var copy = new byte[buffer.Length];
+            Array.Copy(buffer, copy, buffer.Length);
+            try { InputReceived?.Invoke(copy); } catch { /* observers must not break the receiver */ }
         }
     }
 
     public void Write(byte[] report)
     {
-        var stream = _stream ?? throw new InvalidOperationException("HID connection is closed.");
         if (report.Length != Matrix900.HidReportSize)
             throw new ArgumentException($"HID report must be exactly {Matrix900.HidReportSize} bytes.", nameof(report));
-        stream.Write(report);
-    }
-
-    public byte[]? Read(TimeSpan timeout)
-    {
-        var stream = _stream ?? throw new InvalidOperationException("HID connection is closed.");
-        stream.ReadTimeout = (int)Math.Clamp(timeout.TotalMilliseconds, 1, int.MaxValue);
-        var buffer = new byte[Matrix900.HidReportSize];
-        try
-        {
-            int read = stream.Read(buffer, 0, buffer.Length);
-            if (read <= 0) return null;
-            if (read == buffer.Length) return buffer;
-            var trimmed = new byte[read];
-            Array.Copy(buffer, trimmed, read);
-            return trimmed;
-        }
-        catch (TimeoutException) { return null; }
+        _stream.Write(report);
     }
 
     public void Close()
     {
-        var stream = _stream;
-        _stream = null;
-        stream?.Dispose();
+        if (_receiver is not null) _receiver.Received -= OnReceived;
+        try { _stream.Dispose(); } catch { /* ignore */ }
     }
 
     public void Dispose() => Close();

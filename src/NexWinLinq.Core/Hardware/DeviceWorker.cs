@@ -335,6 +335,9 @@ public sealed class DeviceWorker : IDisposable
 
     private void UploadFrame(IReportConnection connection, byte[] frame)
     {
+        // A flow-controlled upload displays and persists, so unchanged frames
+        // need not be re-sent: suppress duplicates to keep USB traffic (and the
+        // background footprint) minimal.
         if (_transmittedFrame is not null && frame.AsSpan().SequenceEqual(_transmittedFrame))
         {
             UpdateStatus(s => s with
@@ -345,12 +348,10 @@ public sealed class DeviceWorker : IDisposable
             return;
         }
 
-        // The retained device image becomes unknown the moment the first report
-        // of a new transaction is sent.
         InvalidateTransmittedFrame();
         try
         {
-            WriteReports(connection, CreatorProtocol.BuildUploadReports(frame));
+            CreatorUploader.Upload(connection, frame, cancelled: () => _stopEvent.IsSet);
         }
         catch
         {
@@ -372,35 +373,8 @@ public sealed class DeviceWorker : IDisposable
         // Never suppressed; whether the firmware keeps the frame across a
         // brightness change is unverified, so drop the baseline conservatively.
         InvalidateTransmittedFrame();
-        WriteReports(connection, new[] { BrightnessProtocol.BuildBrightnessReport(percentage) });
+        connection.Write(BrightnessProtocol.BuildBrightnessReport(percentage));
         UpdateStatus(s => s with { LastDisplayError = null });
-    }
-
-    /// <summary>
-    /// Write every report of one transaction WITHOUT reading echoes.
-    ///
-    /// On Windows, performing a blocking echo read after each write holds the
-    /// panel and it does not refresh until the handle closes (verified on
-    /// hardware 2026-12-13). Writing without reading lets the device display
-    /// and animate each frame. Device-loss is still detected because Write
-    /// throws when the handle is gone, which triggers reconnect. Input (echo)
-    /// reports we never read are dropped by the OS ring buffer.
-    /// </summary>
-    private void WriteReports(IReportConnection connection, byte[][] reports)
-    {
-        foreach (var report in reports)
-        {
-            if (_stopEvent.IsSet)
-                throw new IOException("Matrix900 transaction stopped before completion.");
-            try
-            {
-                connection.Write(report);
-            }
-            catch (Exception error)
-            {
-                throw new IOException("Matrix900 report write failed.", error);
-            }
-        }
     }
 
     private void Disconnect(IReportConnection connection)

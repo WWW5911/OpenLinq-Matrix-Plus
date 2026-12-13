@@ -80,8 +80,10 @@
               <Button Classes="ghost" Content="Solid color" Command="{Binding ShowColorCommand}" Margin="0,0,8,8" />
               <Button Classes="ghost" Content="Blank" Command="{Binding ShowBlankCommand}" Margin="0,0,8,8" />
             </WrapPanel>
-            <CheckBox Content="🌸 Foreground rainbow" IsChecked="{Binding RainbowEnabled}"
+            <CheckBox Content="🌸 Rainbow (experimental)" IsChecked="{Binding RainbowEnabled}"
                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+            <TextBlock Text="⚠ Experimental: host-pushed per-frame animation. The Matrix900 is not designed for this; it updates slowly (~1 fps) and may carry an unknown risk of increased hardware wear. Smooth clock/monitor animation will use the device's own firmware widgets instead."
+                       Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
           </StackPanel>
         </Border>
 

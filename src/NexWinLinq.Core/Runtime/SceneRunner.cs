@@ -30,7 +30,7 @@ public sealed class SceneRunner : IDisposable
     private bool _disposed;
 
     /// <summary>Frames per second for animated content (kept modest for device headroom and low footprint).</summary>
-    public int AnimationFps { get; set; } = 10;
+    public int AnimationFps { get; set; } = 8;
 
     public SceneRunner(DeviceWorker worker)
     {
@@ -113,10 +113,14 @@ public sealed class SceneRunner : IDisposable
 
     private int ComputeIntervalMs(ProfileConfigV2 profile)
     {
-        bool animated = profile.Effect is ForegroundRainbowEffect { Speed: > 0 };
-        if (animated) return Math.Max(1, 1000 / Math.Max(1, AnimationFps));
-        if (HasTimeWidget(profile)) return 1000;
-        return Timeout.Infinite; // static
+        // Every scene re-renders once per second. The DeviceWorker suppresses
+        // duplicate frames, so a truly static scene uploads once and then costs
+        // no USB traffic, while a clock advances each minute and a rainbow drifts
+        // each second. Fast host-streamed animation is NOT used: each reliable
+        // flow-controlled+committed upload takes ~150ms, and driving it faster
+        // overwhelms the device so frames fail to commit. True smooth animation
+        // needs a different device path (future work).
+        return 1000;
     }
 
     private static bool HasTimeWidget(ProfileConfigV2 profile)

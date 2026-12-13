@@ -97,7 +97,7 @@ public partial class MainViewModel : ObservableObject
         {
             var profile = _sceneFactory();
             if (RainbowEnabled && profile.Regions.Count > 0)
-                profile = profile with { Effect = new ForegroundRainbowEffect { Speed = 0.15 } };
+                profile = profile with { Effect = new ForegroundRainbowEffect { Speed = 0.3 } };
             _runner.SetProfile(profile);
         });
     }
