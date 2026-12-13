@@ -25,6 +25,8 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm) return;
         vm.RequestOpenPath = OpenProfileAsync;
         vm.RequestSavePath = SaveProfileAsync;
+        vm.Editor.RequestOpenPath = OpenProfileAsync;
+        vm.Editor.RequestSavePath = SaveProfileAsync;
     }
 
     private async Task<string?> OpenProfileAsync()

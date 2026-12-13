@@ -45,6 +45,21 @@ public partial class MainViewModel : ObservableObject
 
         _sceneFactory = () => ScenePresets.Clock(color: FgColorHex);
         ReapplyScene();
+
+        Editor = new EditorViewModel(ApplyEditorProfile, () => CurrentProfile());
+    }
+
+    /// <summary>The free-layout editor (second tab). Shares this VM's device + preview pipeline.</summary>
+    public EditorViewModel Editor { get; }
+
+    private void ApplyEditorProfile(ProfileConfigV2 profile)
+    {
+        _sceneFactory = () => profile;
+        SceneName = "Editor";
+        _suppressReapply = true;
+        RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
+        _suppressReapply = false;
+        _runner.SetProfile(profile);
     }
 
     // ---- bound state ------------------------------------------------------

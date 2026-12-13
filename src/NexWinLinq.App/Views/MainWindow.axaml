@@ -5,14 +5,16 @@
         xmlns:ctl="using:NexWinLinq.App.Controls"
         x:Class="NexWinLinq.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="580" Height="760"
-        MinWidth="500" MinHeight="620"
+        Width="720" Height="840"
+        MinWidth="560" MinHeight="640"
         Title="NexWinLinq — 八重櫻"
         Background="{DynamicResource WindowBackgroundBrush}">
 
   <Window.Resources>
     <conv:BoolToBrushConverter x:Key="StatusBrush"
         TrueBrush="{StaticResource ConnectedBrush}" FalseBrush="{StaticResource DisconnectedBrush}" />
+    <conv:EnumMatchConverter x:Key="EnumMatch" />
+    <conv:ScaleConverter x:Key="Scale" />
   </Window.Resources>
 
   <Window.Styles>
@@ -30,6 +32,11 @@
       <Setter Property="Foreground" Value="{DynamicResource SakuraAccentBrush}" />
       <Setter Property="Margin" Value="0,0,0,10" />
     </Style>
+    <Style Selector="TextBlock.lbl">
+      <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
   </Window.Styles>
 
   <Grid>
@@ -39,109 +46,273 @@
       <ctl:BlossomIcon Width="90" Height="90" Opacity="0.04" Canvas.Left="-18" Canvas.Bottom="40" />
     </Canvas>
 
-    <ScrollViewer Padding="20">
-      <StackPanel>
-
-        <!-- Header -->
-        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,16" VerticalAlignment="Center">
-          <ctl:BlossomIcon Width="40" Height="40" />
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="NexWinLinq" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="Phanteks Matrix900 · 八重櫻" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
-                      HorizontalAlignment="Right" Margin="20,0,0,0">
-            <Ellipse Width="10" Height="10" VerticalAlignment="Center"
-                     Fill="{Binding DeviceAvailable, Converter={StaticResource StatusBrush}}" />
-            <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" FontSize="12" />
-          </StackPanel>
+    <DockPanel Margin="20">
+      <!-- Header -->
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,14" VerticalAlignment="Center">
+        <ctl:BlossomIcon Width="40" Height="40" />
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="NexWinLinq" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Phanteks Matrix900 · 八重櫻" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
         </StackPanel>
-
-        <!-- Preview -->
-        <Border Classes="card">
-          <StackPanel>
-            <TextBlock Classes="h" Text="{Binding SceneName, StringFormat='PANEL · {0}'}" />
-            <Border Background="#000000" CornerRadius="8" Padding="10" HorizontalAlignment="Center">
-              <Image Name="PreviewImage" Source="{Binding PreviewBitmap}"
-                     Width="486" Height="54" Stretch="Fill"
-                     RenderOptions.BitmapInterpolationMode="None" />
-            </Border>
-          </StackPanel>
-        </Border>
-
-        <!-- Scenes -->
-        <Border Classes="card">
-          <StackPanel>
-            <TextBlock Classes="h" Text="SCENE" />
-            <WrapPanel>
-              <Button Classes="accent" Content="Clock" Command="{Binding ShowClockCommand}" Margin="0,0,8,8" />
-              <Button Classes="ghost" Content="Date" Command="{Binding ShowDateCommand}" Margin="0,0,8,8" />
-              <Button Classes="ghost" Content="Text" Command="{Binding ShowTextCommand}" Margin="0,0,8,8" />
-              <Button Classes="ghost" Content="Solid color" Command="{Binding ShowColorCommand}" Margin="0,0,8,8" />
-              <Button Classes="ghost" Content="Blank" Command="{Binding ShowBlankCommand}" Margin="0,0,8,8" />
-            </WrapPanel>
-            <CheckBox Content="🌸 Rainbow (experimental)" IsChecked="{Binding RainbowEnabled}"
-                      Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
-            <TextBlock Text="⚠ Experimental: host-pushed per-frame animation. The Matrix900 is not designed for this; it updates slowly (~1 fps) and may carry an unknown risk of increased hardware wear. Smooth clock/monitor animation will use the device's own firmware widgets instead."
-                       Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
-          </StackPanel>
-        </Border>
-
-        <!-- Text options -->
-        <Border Classes="card">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h" Text="TEXT &amp; COLORS" />
-            <TextBox Text="{Binding TextInput}" Watermark="Text to display" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <ComboBox ItemsSource="{Binding AlignOptions}" SelectedItem="{Binding SelectedAlign, Mode=TwoWay}" Width="110" />
-              <TextBox Text="{Binding FgColorHex}" Width="110" Watermark="#RRGGBB (fg)" />
-              <TextBox Text="{Binding ColorHex}" Width="110" Watermark="#RRGGBB (solid)" />
-            </StackPanel>
-            <TextBlock Text="Pick a scene again after changing text or colors to apply." FontSize="11"
-                       Foreground="{DynamicResource TextMutedBrush}" />
-          </StackPanel>
-        </Border>
-
-        <!-- Profile import / export -->
-        <Border Classes="card">
-          <StackPanel>
-            <TextBlock Classes="h" Text="PROFILE" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="ghost" Content="📂 Import…" Command="{Binding ImportProfileCommand}" />
-              <Button Classes="ghost" Content="💾 Export…" Command="{Binding ExportProfileCommand}" />
-            </StackPanel>
-            <TextBlock Text="Import/export a scene as portable JSON (schema v2, shared with the Linux version)." FontSize="11"
-                       Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
-          </StackPanel>
-        </Border>
-
-        <!-- Brightness -->
-        <Border Classes="card">
-          <StackPanel>
-            <TextBlock Classes="h" Text="BRIGHTNESS" />
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <ComboBox ItemsSource="{Binding BrightnessOptions}" SelectedItem="{Binding SelectedBrightness, Mode=TwoWay}" Width="100" />
-              <Button Classes="accent" Content="Apply" Command="{Binding ApplyBrightnessCommand}" />
-              <TextBlock Text="%" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
-            </StackPanel>
-          </StackPanel>
-        </Border>
-
-        <TextBlock Text="{Binding ErrorText}" Foreground="#F58AA8" TextWrapping="Wrap"
-                   IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                   Margin="2,0,0,12" />
-
-        <Expander Header="Details" Background="{DynamicResource SakuraCardBrush}" Padding="4">
-          <StackPanel Margin="4,8" Spacing="6">
-            <TextBlock Text="{Binding RenderInfo}" Foreground="{DynamicResource SakuraAccentBrush}"
-                       TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
-            <TextBlock Text="{Binding DetailStats}" Foreground="{DynamicResource TextSecondaryBrush}"
-                       TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
-            <TextBlock Text="{Binding DevicePath}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" FontSize="11" />
-          </StackPanel>
-        </Expander>
-
+        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
+                    HorizontalAlignment="Right" Margin="20,0,0,0">
+          <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                   Fill="{Binding DeviceAvailable, Converter={StaticResource StatusBrush}}" />
+          <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" FontSize="12" />
+        </StackPanel>
       </StackPanel>
-    </ScrollViewer>
+
+      <TabControl>
+
+        <!-- ============================ CONTROL ============================ -->
+        <TabItem Header="Control">
+          <ScrollViewer>
+            <StackPanel Margin="0,8,0,0">
+
+              <!-- Preview -->
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="h" Text="{Binding SceneName, StringFormat='PANEL · {0}'}" />
+                  <Border Background="#000000" CornerRadius="8" Padding="10" HorizontalAlignment="Center">
+                    <Image Name="PreviewImage" Source="{Binding PreviewBitmap}"
+                           Width="540" Height="60" Stretch="Fill"
+                           RenderOptions.BitmapInterpolationMode="None" />
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <!-- Scenes -->
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="h" Text="SCENE" />
+                  <WrapPanel>
+                    <Button Classes="accent" Content="Clock" Command="{Binding ShowClockCommand}" Margin="0,0,8,8" />
+                    <Button Classes="ghost" Content="Date" Command="{Binding ShowDateCommand}" Margin="0,0,8,8" />
+                    <Button Classes="ghost" Content="Text" Command="{Binding ShowTextCommand}" Margin="0,0,8,8" />
+                    <Button Classes="ghost" Content="Solid color" Command="{Binding ShowColorCommand}" Margin="0,0,8,8" />
+                    <Button Classes="ghost" Content="Blank" Command="{Binding ShowBlankCommand}" Margin="0,0,8,8" />
+                  </WrapPanel>
+                  <CheckBox Content="🌸 Rainbow (experimental)" IsChecked="{Binding RainbowEnabled}"
+                            Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+                  <TextBlock Text="⚠ Experimental: host-pushed per-frame animation. The Matrix900 is not designed for this; it updates slowly (~1 fps) and may carry an unknown risk of increased hardware wear. Smooth clock/monitor animation will use the device's own firmware widgets instead."
+                             Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+
+              <!-- Text options -->
+              <Border Classes="card">
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="h" Text="TEXT &amp; COLORS" />
+                  <TextBox Text="{Binding TextInput}" Watermark="Text to display" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox ItemsSource="{Binding AlignOptions}" SelectedItem="{Binding SelectedAlign, Mode=TwoWay}" Width="110" />
+                    <TextBox Text="{Binding FgColorHex}" Width="110" Watermark="#RRGGBB (fg)" />
+                    <TextBox Text="{Binding ColorHex}" Width="110" Watermark="#RRGGBB (solid)" />
+                  </StackPanel>
+                  <TextBlock Text="Pick a scene again after changing text or colors to apply." FontSize="11"
+                             Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+              </Border>
+
+              <!-- Profile import / export -->
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="h" Text="PROFILE" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="ghost" Content="📂 Import…" Command="{Binding ImportProfileCommand}" />
+                    <Button Classes="ghost" Content="💾 Export…" Command="{Binding ExportProfileCommand}" />
+                  </StackPanel>
+                  <TextBlock Text="Import/export a scene as portable JSON (schema v2, shared with the Linux version)." FontSize="11"
+                             Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <!-- Brightness -->
+              <Border Classes="card">
+                <StackPanel>
+                  <TextBlock Classes="h" Text="BRIGHTNESS" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox ItemsSource="{Binding BrightnessOptions}" SelectedItem="{Binding SelectedBrightness, Mode=TwoWay}" Width="100" />
+                    <Button Classes="accent" Content="Apply" Command="{Binding ApplyBrightnessCommand}" />
+                    <TextBlock Text="%" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <TextBlock Text="{Binding ErrorText}" Foreground="#F58AA8" TextWrapping="Wrap"
+                         IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         Margin="2,0,0,12" />
+
+              <Expander Header="Details" Background="{DynamicResource SakuraCardBrush}" Padding="4">
+                <StackPanel Margin="4,8" Spacing="6">
+                  <TextBlock Text="{Binding RenderInfo}" Foreground="{DynamicResource SakuraAccentBrush}"
+                             TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
+                  <TextBlock Text="{Binding DetailStats}" Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
+                  <TextBlock Text="{Binding DevicePath}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" FontSize="11" />
+                </StackPanel>
+              </Expander>
+
+            </StackPanel>
+          </ScrollViewer>
+        </TabItem>
+
+        <!-- ============================ EDITOR ============================ -->
+        <TabItem Header="Editor" DataContext="{Binding Editor}" x:DataType="vm:EditorViewModel">
+          <DockPanel>
+
+            <!-- Preview + overlay + toolbar -->
+            <Border DockPanel.Dock="Top" Classes="card" Margin="0,8,0,12">
+              <StackPanel>
+                <TextBlock Classes="h" Text="LAYOUT PREVIEW · 90×10" />
+                <Border Background="#000000" CornerRadius="8" Padding="10" HorizontalAlignment="Center">
+                  <Panel Width="540" Height="60">
+                    <Image Source="{Binding EditorPreview}" Width="540" Height="60" Stretch="Fill"
+                           RenderOptions.BitmapInterpolationMode="None" />
+                    <!-- region outlines -->
+                    <ItemsControl ItemsSource="{Binding Regions}" x:CompileBindings="False">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <Canvas Width="540" Height="60" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.Styles>
+                        <Style Selector="ContentPresenter">
+                          <Setter Property="Canvas.Left" Value="{Binding X, Converter={StaticResource Scale}, ConverterParameter=6}" />
+                          <Setter Property="Canvas.Top" Value="{Binding Y, Converter={StaticResource Scale}, ConverterParameter=6}" />
+                        </Style>
+                      </ItemsControl.Styles>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RegionItemViewModel">
+                          <Border BorderBrush="{DynamicResource SakuraAccentBrush}" BorderThickness="1"
+                                  Width="{Binding Width, Converter={StaticResource Scale}, ConverterParameter=6}"
+                                  Height="{Binding Height, Converter={StaticResource Scale}, ConverterParameter=6}"
+                                  Background="#22F2A3C3" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Panel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0" HorizontalAlignment="Center">
+                  <Button Classes="accent" Content="▶ Apply to panel" Command="{Binding ApplyToPanelCommand}" />
+                  <Button Classes="ghost" Content="＋ Add region" Command="{Binding AddRegionCommand}" />
+                  <Button Classes="ghost" Content="⟳ Load current" Command="{Binding LoadCurrentCommand}" />
+                  <Button Classes="ghost" Content="💾 Save…" Command="{Binding SaveLayoutCommand}" />
+                  <Button Classes="ghost" Content="📂 Load…" Command="{Binding LoadLayoutCommand}" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" HorizontalAlignment="Center">
+                  <TextBlock Classes="lbl" Text="Canvas bg" />
+                  <TextBox Text="{Binding CanvasColor}" Width="100" />
+                  <TextBlock Text="{Binding EditorStatus}" Classes="lbl" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding EditorError}" Foreground="#F58AA8" TextWrapping="Wrap" Margin="0,8,0,0"
+                           IsVisible="{Binding EditorError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Region list -->
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Regions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RegionItemViewModel">
+                    <Border Classes="card">
+                      <StackPanel Spacing="8">
+
+                        <!-- header: id, enabled, type, remove -->
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                          <TextBox Grid.Column="0" Text="{Binding Id}" Watermark="id" MaxWidth="160" HorizontalAlignment="Left" />
+                          <CheckBox Grid.Column="1" Content="On" IsChecked="{Binding Enabled}" Margin="8,0"
+                                    Foreground="{DynamicResource TextSecondaryBrush}" />
+                          <Button Grid.Column="2" Classes="ghost" Content="✕"
+                                  Command="{Binding $parent[ItemsControl].((vm:EditorViewModel)DataContext).RemoveRegionCommand}"
+                                  CommandParameter="{Binding}" />
+                        </Grid>
+
+                        <!-- geometry -->
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Classes="lbl" Text="X" />
+                          <TextBox Text="{Binding X}" Width="52" />
+                          <TextBlock Classes="lbl" Text="Y" />
+                          <TextBox Text="{Binding Y}" Width="52" />
+                          <TextBlock Classes="lbl" Text="W" />
+                          <TextBox Text="{Binding Width}" Width="52" />
+                          <TextBlock Classes="lbl" Text="H" />
+                          <TextBox Text="{Binding Height}" Width="52" />
+                        </StackPanel>
+
+                        <!-- widget type -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Classes="lbl" Text="Widget" />
+                          <ComboBox ItemsSource="{Binding WidgetTypes}" SelectedItem="{Binding WidgetType, Mode=TwoWay}" Width="150" />
+                        </StackPanel>
+
+                        <!-- color (all but blank) -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='StaticText|Clock|Date|ScrollingText|SystemMetric|MetricBar|BuiltInIcon'}">
+                          <TextBlock Classes="lbl" Text="Color" />
+                          <TextBox Text="{Binding Color}" Width="100" />
+                          <TextBlock Classes="lbl" Text="Align" />
+                          <ComboBox ItemsSource="{Binding Aligns}" SelectedItem="{Binding Align, Mode=TwoWay}" Width="110"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='StaticText|Clock|Date|SystemMetric|BuiltInIcon'}" />
+                        </StackPanel>
+
+                        <!-- text (static/scrolling) -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='StaticText|ScrollingText'}">
+                          <TextBox Text="{Binding Text}" Watermark="content" Width="220" />
+                          <CheckBox Content="UPPER" IsChecked="{Binding Uppercase}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+
+                        <!-- clock -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='Clock'}">
+                          <TextBlock Classes="lbl" Text="Format" />
+                          <ComboBox ItemsSource="{Binding ClockFormats}" SelectedItem="{Binding ClockFormat, Mode=TwoWay}" Width="110" />
+                          <CheckBox Content="Seconds" IsChecked="{Binding ShowSeconds}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+
+                        <!-- date -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='Date'}">
+                          <TextBlock Classes="lbl" Text="Format" />
+                          <ComboBox ItemsSource="{Binding DateFormats}" SelectedItem="{Binding DateFormat, Mode=TwoWay}" Width="170" />
+                        </StackPanel>
+
+                        <!-- metric -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='SystemMetric|MetricBar'}">
+                          <TextBlock Classes="lbl" Text="Metric" />
+                          <ComboBox ItemsSource="{Binding Metrics}" SelectedItem="{Binding Metric, Mode=TwoWay}" Width="140" />
+                        </StackPanel>
+
+                        <!-- icon -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='BuiltInIcon'}">
+                          <TextBlock Classes="lbl" Text="Icon" />
+                          <ComboBox ItemsSource="{Binding Icons}" SelectedItem="{Binding Icon, Mode=TwoWay}" Width="140" />
+                        </StackPanel>
+
+                        <!-- scrolling speed -->
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding WidgetType, Converter={StaticResource EnumMatch}, ConverterParameter='ScrollingText'}">
+                          <TextBlock Classes="lbl" Text="Speed px/s" />
+                          <TextBox Text="{Binding Speed}" Width="70" />
+                        </StackPanel>
+
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+          </DockPanel>
+        </TabItem>
+
+      </TabControl>
+    </DockPanel>
   </Grid>
 </Window>
