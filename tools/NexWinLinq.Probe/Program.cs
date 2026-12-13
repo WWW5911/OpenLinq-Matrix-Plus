@@ -1,6 +1,7 @@
 using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering;
+using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
 
@@ -70,6 +71,46 @@ switch (cmd)
         Up("GREEN", ScenePresets.SolidColor("#00C000"));
         Up("BLUE", ScenePresets.SolidColor("#0000E0"));
         Console.WriteLine("Did RED -> GREEN -> BLUE each show?");
+        return 0;
+    }
+
+    case "anim":
+    {
+        if (args.Length < 2) { Console.WriteLine("usage: anim <file.json> [loops] [mirror] [gapMs]"); return 2; }
+        string file = args[1];
+        int loops = args.Length > 2 && int.TryParse(args[2], out var lp) ? lp : 2;
+        bool mirror = args.Any(a => a.Equals("mirror", StringComparison.OrdinalIgnoreCase));
+        int gapMs = args.Length > 4 && int.TryParse(args[4], out var g) ? g : 0;
+        int maxFrames = args.Length > 5 && int.TryParse(args[5], out var mf) ? mf : int.MaxValue;
+
+        FrameAnimation anim;
+        try { anim = FrameAnimationLoader.Load(File.ReadAllText(file)); }
+        catch (Exception e) { Console.WriteLine($"Load failed: {e.Message}"); return 1; }
+        if (mirror) anim = anim.MirroredHorizontally();
+
+        // How many frames are actually distinct at the device-byte level?
+        var hashes = new HashSet<string>();
+        foreach (var f in anim.DeviceFrames)
+            hashes.Add(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(f)));
+        Console.WriteLine($"Loaded {anim.Count} frames @ {anim.Fps:0.##} fps; {hashes.Count} distinct; mirror={mirror}.");
+        Console.WriteLine($"First-vs-last identical: {anim.DeviceFrames[0].AsSpan().SequenceEqual(anim.DeviceFrames[^1])}");
+
+        using var c = Open();
+        if (c is null) return 1;
+        Console.WriteLine($"Playing {loops} loop(s), fully paced (each frame committed before the next)…");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        int uploaded = 0;
+        int toPlay = Math.Min(anim.Count, maxFrames);
+        for (int loop = 0; loop < loops; loop++)
+            for (int i = 0; i < toPlay; i++)
+            {
+                try { CreatorUploader.Upload(c, anim.DeviceFrames[i]); uploaded++; }
+                catch (Exception e) { Console.WriteLine($"  frame {i} FAILED: {e.Message}"); }
+                Console.WriteLine($"  loop {loop + 1} frame {i}/{toPlay}  ({uploaded} uploaded, {sw.Elapsed.TotalSeconds:0.0}s)");
+                if (gapMs > 0) Thread.Sleep(gapMs);
+            }
+        double fps = uploaded / Math.Max(0.001, sw.Elapsed.TotalSeconds);
+        Console.WriteLine($"Done: {uploaded} frames in {sw.Elapsed.TotalSeconds:0.0}s = {fps:0.0} fps effective. Did the panel animate?");
         return 0;
     }
 
