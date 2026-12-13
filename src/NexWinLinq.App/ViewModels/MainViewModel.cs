@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -20,6 +22,13 @@ public partial class MainViewModel : ObservableObject
     private readonly DeviceWorker _worker;
     private readonly SceneRunner _runner;
     private Func<ProfileConfigV2> _sceneFactory;
+    private bool _suppressReapply;
+
+    /// <summary>Set by the View: prompt for a file to open, returning its path or null if cancelled.</summary>
+    public Func<Task<string?>>? RequestOpenPath { get; set; }
+
+    /// <summary>Set by the View: prompt for a save location (suggested name), returning its path or null.</summary>
+    public Func<string, Task<string?>>? RequestSavePath { get; set; }
 
     public MainViewModel()
     {
@@ -60,7 +69,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private HorizontalAlignment _selectedAlign = HorizontalAlignment.Center;
     [ObservableProperty] private bool _rainbowEnabled;
 
-    partial void OnRainbowEnabledChanged(bool value) => ReapplyScene();
+    partial void OnRainbowEnabledChanged(bool value)
+    {
+        if (_suppressReapply) return;
+        ReapplyScene();
+    }
 
     // ---- commands ---------------------------------------------------------
 
@@ -81,6 +94,77 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ShowBlank() => SetScene("Blank", ScenePresets.Blank);
+
+    [RelayCommand]
+    private async Task ExportProfile()
+    {
+        if (RequestSavePath is null) return;
+        try
+        {
+            ErrorText = null;
+            var profile = CurrentProfile();
+            string json = ProfileSerializer.Serialize(profile);
+            string? path = await RequestSavePath($"{Sanitize(SceneName)}.nexprofile.json");
+            if (path is null) return;
+            await File.WriteAllTextAsync(path, json);
+            StatusText = $"Exported profile to {Path.GetFileName(path)}";
+        }
+        catch (Exception ex) { ErrorText = $"Export failed: {ex.Message}"; }
+    }
+
+    [RelayCommand]
+    private async Task ImportProfile()
+    {
+        if (RequestOpenPath is null) return;
+        try
+        {
+            ErrorText = null;
+            string? path = await RequestOpenPath();
+            if (path is null) return;
+            string json = await File.ReadAllTextAsync(path);
+            var profile = ProfileSerializer.Deserialize(json);
+            ApplyImportedProfile(profile, Path.GetFileNameWithoutExtension(path));
+        }
+        catch (Exception ex) { ErrorText = $"Import failed: {ex.Message}"; }
+    }
+
+    private void ApplyImportedProfile(ProfileConfigV2 profile, string label)
+    {
+        _sceneFactory = () => profile;
+        SceneName = label.Length == 0 ? "Imported" : label;
+        _suppressReapply = true;
+        RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
+        _suppressReapply = false;
+        if (profile.Brightness is int pct)
+        {
+            try { _worker.SetBrightness(pct); } catch { /* device may be absent */ }
+            SelectedBrightness = NearestBrightnessOption(pct);
+        }
+        // Apply the imported profile verbatim (not via ReapplyScene) so its effect
+        // and per-widget settings survive exactly as authored.
+        _runner.SetProfile(profile);
+    }
+
+    private ProfileConfigV2 CurrentProfile()
+    {
+        var profile = _runner.Profile ?? _sceneFactory();
+        if (profile.Brightness is null) profile = profile with { Brightness = SelectedBrightness };
+        return profile;
+    }
+
+    private int NearestBrightnessOption(int pct)
+    {
+        int best = BrightnessOptions[0];
+        foreach (int o in BrightnessOptions)
+            if (Math.Abs(o - pct) < Math.Abs(best - pct)) best = o;
+        return best;
+    }
+
+    private static string Sanitize(string name)
+    {
+        foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+        return string.IsNullOrWhiteSpace(name) ? "profile" : name;
+    }
 
     // ---- helpers ----------------------------------------------------------
 

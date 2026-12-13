@@ -1,0 +1,49 @@
+# Profile format (schema v2)
+
+A NexWinLinq profile is JSON describing one scene on the 90×10 panel. It is the
+interchange format shared with the Linux version (NexTuxLinq) and is what the
+GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, and
+`ProfileSerializer` all read and write.
+
+## Shape
+
+```json
+{
+  "schema": 2,
+  "brightness": 60,
+  "canvas": { "width": 90, "height": 10, "backgroundColor": "#000000" },
+  "effect": { "type": "none" },
+  "regions": [
+    {
+      "id": "clock",
+      "name": "optional label",
+      "x": 0, "y": 0, "width": 90, "height": 10,
+      "enabled": true,
+      "backgroundColor": null,
+      "widget": { "type": "clock", "format": "hour24", "color": "#F2A3C3" }
+    }
+  ]
+}
+```
+
+- `brightness` (optional) — 1–100, applied on import.
+- `effect` — `{ "type": "none" }` or
+  `{ "type": "foregroundRainbow", "direction": "rearToFront|frontToRear", "speed": 0.0–2.0 }`.
+  The rainbow is **experimental** (host-pushed, ~1 fps, possible extra wear).
+- Regions must fit inside the canvas and must not overlap; `id` is required.
+- Coordinates are logical (x=0 is the physical front); the renderer mirrors to
+  device orientation automatically.
+
+## Widgets
+
+| `type` | Fields |
+|--------|--------|
+| `blank` | — |
+| `staticText` | `content`, `color`, `horizontalAlignment` (start/center/end), `verticalAlignment` (top/center/bottom), `font`, `uppercase`, `overflow` (error/truncate/clip) |
+| `clock` | `format` (hour24/hour12), `showSeconds`, `blinkSeparator`, `timeZone`, `color`, alignment, `font` |
+| `date` | `format` (dayMonthFullYear/dayMonthShortYear/dayMonth/weekdayDayMonth), `timeZone`, `color`, alignment, `font`, `overflow` |
+
+`font` is one of `auto`, `3x5`, `3x7`, `5x7`, `4x9`, `5x9`, `5x10`.
+
+All widget fields except `type` are optional and fall back to sensible defaults.
+Unknown widget types or enum values are rejected with a precise error.

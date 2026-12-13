@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "brightness": 60,
+  "canvas": { "width": 90, "height": 10, "backgroundColor": "#000000" },
+  "effect": { "type": "none" },
+  "regions": [
+    {
+      "id": "clock",
+      "name": "left clock",
+      "x": 0, "y": 0, "width": 44, "height": 10,
+      "widget": { "type": "clock", "format": "hour24", "color": "#F2A3C3" }
+    },
+    {
+      "id": "date",
+      "name": "right date",
+      "x": 46, "y": 0, "width": 44, "height": 10,
+      "widget": { "type": "date", "format": "dayMonth", "color": "#F7B7D2" }
+    }
+  ]
+}

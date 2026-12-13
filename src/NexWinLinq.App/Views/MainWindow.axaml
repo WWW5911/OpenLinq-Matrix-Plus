@@ -102,6 +102,19 @@
           </StackPanel>
         </Border>
 
+        <!-- Profile import / export -->
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="h" Text="PROFILE" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="ghost" Content="📂 Import…" Command="{Binding ImportProfileCommand}" />
+              <Button Classes="ghost" Content="💾 Export…" Command="{Binding ExportProfileCommand}" />
+            </StackPanel>
+            <TextBlock Text="Import/export a scene as portable JSON (schema v2, shared with the Linux version)." FontSize="11"
+                       Foreground="{DynamicResource TextMutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
         <!-- Brightness -->
         <Border Classes="card">
           <StackPanel>
