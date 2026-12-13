@@ -49,7 +49,7 @@ public partial class MainViewModel : ObservableObject
 
         _animPlayer = new AnimationPlayer(_worker);
         _animPlayer.FrameReady += OnAnimationFrame;
-        _animPlayer.DeviceIntervalMs = Math.Max(1, (int)Math.Round(1000.0 / Math.Max(1, AnimationFps)));
+        _animPlayer.DeviceIntervalMs = Math.Max(1, (int)Math.Round(1000.0 / (double)Math.Max(0.1m, AnimationFps)));
 
         _sceneFactory = () => ScenePresets.Clock(color: FgColorHex);
         ReapplyScene();
@@ -108,15 +108,20 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Play is available once an animation is loaded and not already running.</summary>
     public bool CanPlayAnimation => AnimationLoaded && !AnimationPlaying;
     [ObservableProperty] private string _animationInfo = "No animation loaded.";
-    [ObservableProperty] private int _animationFps = 1;
 
-    /// <summary>Device render rate for animation playback. The panel commits a full
-    /// image with a settle gap, so low rates are the reliable range (1–2 fps).</summary>
-    public IReadOnlyList<int> AnimationFpsOptions { get; } = new[] { 1, 2, 3, 4, 5 };
+    /// <summary>Device render rate for animation playback (frames/second, 0.0–5.0, one
+    /// decimal). The panel commits a full image with a settle gap, so only low rates
+    /// are reliable (≈1–2 fps); higher rates can freeze the panel on one frame.</summary>
+    [ObservableProperty] private decimal _animationFps = 1.0m;
 
-    partial void OnAnimationFpsChanged(int value)
+    public const decimal MinAnimationFps = 0.0m;
+    public const decimal MaxAnimationFps = 5.0m;
+
+    partial void OnAnimationFpsChanged(decimal value)
     {
-        _animPlayer.DeviceIntervalMs = Math.Max(1, (int)Math.Round(1000.0 / Math.Max(1, value)));
+        double fps = (double)Math.Clamp(value, MinAnimationFps, MaxAnimationFps);
+        // fps 0 means "hold" — use a very long interval rather than dividing by zero.
+        _animPlayer.DeviceIntervalMs = fps > 0 ? Math.Max(1, (int)Math.Round(1000.0 / fps)) : 60_000;
         if (AnimationPlaying && _animation is not null)
             _animPlayer.Play(_animation, PlayAnimationOnDevice);   // restart at the new rate
     }
