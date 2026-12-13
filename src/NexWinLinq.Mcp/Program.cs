@@ -1,5 +1,7 @@
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Runtime;
 using NexWinLinq.Mcp;
+using NexWinLinq.Platform.Windows;
 
 // Diagnostics go to stderr; stdout is reserved for the MCP protocol stream.
 if (args.Contains("--help") || args.Contains("-h"))
@@ -10,7 +12,12 @@ if (args.Contains("--help") || args.Contains("-h"))
     return 0;
 }
 
-using var display = new DisplayController();
+ISystemMetricsProvider metrics;
+try { metrics = new WindowsSystemMetricsProvider(); }
+catch { metrics = NullSystemMetricsProvider.Instance; }
+using var metricsOwner = metrics;
+
+using var display = new DisplayController(metrics: metrics);
 var tools = DisplayTools.Build(display);
 
 if (args.Contains("--list-tools"))

@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NexWinLinq.Core\NexWinLinq.Core.csproj" />
+    <ProjectReference Include="..\NexWinLinq.Platform.Windows\NexWinLinq.Platform.Windows.csproj" />
   </ItemGroup>
 
 </Project>

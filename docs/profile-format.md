@@ -42,8 +42,16 @@ GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, and
 | `staticText` | `content`, `color`, `horizontalAlignment` (start/center/end), `verticalAlignment` (top/center/bottom), `font`, `uppercase`, `overflow` (error/truncate/clip) |
 | `clock` | `format` (hour24/hour12), `showSeconds`, `blinkSeparator`, `timeZone`, `color`, alignment, `font` |
 | `date` | `format` (dayMonthFullYear/dayMonthShortYear/dayMonth/weekdayDayMonth), `timeZone`, `color`, alignment, `font`, `overflow` |
+| `scrollingText` | `content`, `color`, `font`, `verticalAlignment`, `uppercase`, `speed` (px/s), `gap` — host-animated marquee |
+| `systemMetric` | `metric`, `label`, `showUnit`, `decimals`, `color`, `font`, alignment, `overflow` — a sensor as text |
+| `metricBar` | `metric`, `min`, `max`, `color`, `trackColor`, `reversed` — a sensor as a horizontal bar |
+| `builtInIcon` | `icon` (blossom/cpu/gpu/thermometer/fan/memory/heart), `color`, alignment |
 
+`metric` is one of `cpuLoad`, `cpuTemp`, `gpuLoad`, `gpuTemp`, `memoryUsed`, `fanRpm`.
 `font` is one of `auto`, `3x5`, `3x7`, `5x7`, `4x9`, `5x9`, `5x10`.
+
+System metrics are sampled on the host (LibreHardwareMonitor + OS). Temperatures
+and fan speed usually require the app to run elevated; otherwise they read `--`.
 
 All widget fields except `type` are optional and fall back to sensible defaults.
 Unknown widget types or enum values are rejected with a precise error.

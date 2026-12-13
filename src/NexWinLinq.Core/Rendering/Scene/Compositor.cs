@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering.Widgets;
 
@@ -20,8 +21,10 @@ public sealed record RenderResult
 /// </summary>
 public sealed class Compositor
 {
-    public RenderResult Render(ProfileConfigV2 profile, DateTimeOffset generationTime, double animationTime)
+    public RenderResult Render(ProfileConfigV2 profile, DateTimeOffset generationTime, double animationTime,
+        SystemMetricsSnapshot? metrics = null)
     {
+        metrics ??= SystemMetricsSnapshot.Empty;
         var canvasColor = Rgb.FromHex(profile.Canvas.BackgroundColor);
         var logical = new RegionSurface(Matrix900.MatrixWidth, Matrix900.MatrixHeight, canvasColor);
 
@@ -36,6 +39,7 @@ public sealed class Compositor
                 AnimationTime = animationTime,
                 RegionWidth = region.Width,
                 RegionHeight = region.Height,
+                Metrics = metrics,
             };
             WidgetRenderers.Render(surface, region.Widget.Settings, context);
             CopyLocalSurface(logical, region, surface.ToBytes(), surface.ForegroundMask());
@@ -45,7 +49,8 @@ public sealed class Compositor
         logicalBytes = DisplayEffects.Apply(logicalBytes, logical.ForegroundMask(), profile.Effect,
             animationTime, Matrix900.MatrixWidth, Matrix900.MatrixHeight);
 
-        bool animated = profile.Effect is ForegroundRainbowEffect { Speed: > 0 };
+        bool animated = profile.Effect is ForegroundRainbowEffect { Speed: > 0 }
+            || profile.Regions.Any(r => r.Enabled && r.Widget.Settings is ScrollingTextSettings { Speed: > 0 });
 
         var deviceBytes = LogicalToDevice(logicalBytes, profile, canvasColor);
 

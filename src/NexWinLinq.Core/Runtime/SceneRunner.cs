@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using NexWinLinq.Core.Hardware;
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
@@ -21,6 +22,7 @@ public sealed class SceneRunner : IDisposable
 {
     private readonly Compositor _compositor = new();
     private readonly DeviceWorker _worker;
+    private readonly ISystemMetricsProvider _metrics;
     private readonly Timer _timer;
     private readonly Stopwatch _animationClock = Stopwatch.StartNew();
     private readonly object _lock = new();        // guards _profile
@@ -32,9 +34,10 @@ public sealed class SceneRunner : IDisposable
     /// <summary>Frames per second for animated content (kept modest for device headroom and low footprint).</summary>
     public int AnimationFps { get; set; } = 8;
 
-    public SceneRunner(DeviceWorker worker)
+    public SceneRunner(DeviceWorker worker, ISystemMetricsProvider? metrics = null)
     {
         _worker = worker;
+        _metrics = metrics ?? NullSystemMetricsProvider.Instance;
         _timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
@@ -89,10 +92,11 @@ public sealed class SceneRunner : IDisposable
             if (profile is null) return;
 
             double animationTime = _animationClock.Elapsed.TotalSeconds;
+            var metrics = _metrics.Sample();
             RenderResult result;
             try
             {
-                result = _compositor.Render(profile, DateTimeOffset.Now, animationTime);
+                result = _compositor.Render(profile, DateTimeOffset.Now, animationTime, metrics);
                 RenderError?.Invoke(null);
             }
             catch (Exception ex)

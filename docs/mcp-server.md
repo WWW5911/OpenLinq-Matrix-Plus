@@ -36,14 +36,22 @@ Claude Desktop (`claude_desktop_config.json`) or any MCP client:
 |------|---------|
 | `get_status` | Connection, active scene, brightness, upload counters. |
 | `get_profile` | Current scene as schema-v2 JSON (save or edit, then re-apply). |
+| `get_metrics` | Live sensors: CPU/GPU load & temp, memory %, fan rpm (null = unavailable). |
 | `set_brightness` | `percent` 1–100. |
 | `show_clock` | `format` (hour24/hour12), `showSeconds`, `color`. |
 | `show_date` | `format`, `color`. |
 | `show_text` | `text`, `color`, `align`. |
+| `show_metric` | `metric`, `label`, `color` — a metric as text ("CPU 42%"). |
+| `show_metric_bar` | `metric`, `color` — a metric as a horizontal bar. |
+| `show_scrolling_text` | `text`, `color`, `speed` — host-animated marquee. |
+| `show_icon` | `icon` (blossom/cpu/gpu/thermometer/fan/memory/heart), `color`. |
 | `show_solid_color` | `color` (#RRGGBB). |
 | `show_blank` | All pixels off. |
 | `set_rainbow` | `enabled`, `speed` — **experimental**, host-pushed, ~1 fps, may increase wear. |
 | `apply_profile` | A full schema-v2 `profile` object: canvas + regions + effect. |
+
+Temperature and fan sensors generally require the server to run **elevated**;
+without elevation those values come back null and widgets show `--`.
 
 `apply_profile` accepts the same JSON the GUI imports/exports and the
 `get_profile` tool returns, so a round-trip (inspect → edit → apply) is lossless.

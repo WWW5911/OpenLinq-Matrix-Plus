@@ -1,0 +1,28 @@
+{
+  "schema": 2,
+  "brightness": 60,
+  "canvas": { "width": 90, "height": 10, "backgroundColor": "#000000" },
+  "effect": { "type": "none" },
+  "regions": [
+    {
+      "id": "cpu-icon",
+      "x": 0, "y": 1, "width": 8, "height": 8,
+      "widget": { "type": "builtInIcon", "icon": "cpu", "color": "#F2A3C3" }
+    },
+    {
+      "id": "cpu-bar",
+      "x": 9, "y": 3, "width": 33, "height": 4,
+      "widget": { "type": "metricBar", "metric": "cpuLoad", "color": "#F2A3C3", "trackColor": "#2B1E2A" }
+    },
+    {
+      "id": "gpu-icon",
+      "x": 46, "y": 1, "width": 8, "height": 8,
+      "widget": { "type": "builtInIcon", "icon": "gpu", "color": "#F7B7D2" }
+    },
+    {
+      "id": "gpu-temp",
+      "x": 55, "y": 1, "width": 35, "height": 8,
+      "widget": { "type": "systemMetric", "metric": "gpuTemp", "label": "", "color": "#F7D77A" }
+    }
+  ]
+}

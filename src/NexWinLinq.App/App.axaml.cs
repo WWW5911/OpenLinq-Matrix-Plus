@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.App.ViewModels;
 using NexWinLinq.App.Views;
+using NexWinLinq.Platform.Windows;
 
 namespace NexWinLinq.App;
 
@@ -14,9 +16,17 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var vm = new MainViewModel();
+            ISystemMetricsProvider metrics;
+            try { metrics = new WindowsSystemMetricsProvider(); }
+            catch { metrics = NullSystemMetricsProvider.Instance; }
+
+            var vm = new MainViewModel(metrics);
             desktop.MainWindow = new MainWindow { DataContext = vm };
-            desktop.ShutdownRequested += (_, _) => vm.Shutdown();
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                vm.Shutdown();
+                (metrics as System.IDisposable)?.Dispose();
+            };
         }
         base.OnFrameworkInitializationCompleted();
     }

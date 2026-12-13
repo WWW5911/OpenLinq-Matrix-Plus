@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NexWinLinq.Core.Hardware;
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering;
 using NexWinLinq.Core.Rendering.Scene;
@@ -30,7 +31,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Set by the View: prompt for a save location (suggested name), returning its path or null.</summary>
     public Func<string, Task<string?>>? RequestSavePath { get; set; }
 
-    public MainViewModel()
+    public MainViewModel(ISystemMetricsProvider? metrics = null)
     {
         UpdatePreview(new byte[Matrix900.FrameSize]);
 
@@ -38,7 +39,7 @@ public partial class MainViewModel : ObservableObject
         _worker.StatusChanged += OnStatusChanged;
         _worker.Start();
 
-        _runner = new SceneRunner(_worker);
+        _runner = new SceneRunner(_worker, metrics);
         _runner.FrameRendered += OnFrameRendered;
         _runner.RenderError += msg => Dispatcher.UIThread.Post(() => ErrorText = msg);
 

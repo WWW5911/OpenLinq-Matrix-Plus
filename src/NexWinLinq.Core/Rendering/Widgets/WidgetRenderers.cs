@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering.Fonts;
 
 namespace NexWinLinq.Core.Rendering.Widgets;
@@ -9,7 +10,7 @@ public sealed record RenderContext
     public required double AnimationTime { get; init; }
     public required int RegionWidth { get; init; }
     public required int RegionHeight { get; init; }
-    // SystemMetricsSnapshot comes in a later milestone.
+    public SystemMetricsSnapshot Metrics { get; init; } = SystemMetricsSnapshot.Empty;
 }
 
 /// <summary>
@@ -30,6 +31,10 @@ public static class WidgetRenderers
             case StaticTextSettings s: RenderStaticText(surface, s); return;
             case ClockSettings s: RenderClock(surface, s, context); return;
             case DateSettings s: RenderDate(surface, s, context); return;
+            case ScrollingTextSettings s: RenderScrollingText(surface, s, context); return;
+            case SystemMetricSettings s: RenderSystemMetric(surface, s, context); return;
+            case MetricBarSettings s: RenderMetricBar(surface, s, context); return;
+            case BuiltInIconSettings s: RenderBuiltInIcon(surface, s); return;
             default:
                 throw new NotSupportedException($"Widget '{settings.Type}' is not yet implemented in NexWinLinq.");
         }
@@ -154,6 +159,104 @@ public static class WidgetRenderers
 
         TextLayout.DrawText(surface, text, font, Rgb.FromHex(s.Color),
             s.HorizontalAlignment, s.VerticalAlignment, s.Overflow);
+    }
+
+    // ---- scrolling text ---------------------------------------------------
+
+    private static void RenderScrollingText(RegionSurface surface, ScrollingTextSettings s, RenderContext context)
+    {
+        var registry = BuiltinFonts.Registry;
+        string text = TextLayout.NormalizeText(s.Content, s.Uppercase);
+        if (text.Length == 0) return;
+
+        // Coverage + height only; scrolling makes width irrelevant to fit.
+        var font = TextLayout.ResolveFont(registry, s.Font, surface.Width, surface.Height, f =>
+            new TextLayout.FitRequirement(font_covers(f, text), font_covers(f, text) ? 1 : null, f.GlyphHeight));
+
+        int textWidth = TextLayout.MeasureWidth(font, text);
+        int gap = Math.Max(0, s.Gap);
+        int period = textWidth + gap;
+        if (period <= 0) return;
+
+        int originY = TextLayout.VerticalOrigin(surface.Height, font.GlyphHeight, s.VerticalAlignment);
+        var color = Rgb.FromHex(s.Color);
+        double distance = context.AnimationTime * s.Speed;
+        int offset = (int)Math.Floor(PyMod(distance, period));
+
+        // Draw as many repeats as needed to cover the viewport while scrolling left.
+        for (int baseX = -offset; baseX < surface.Width; baseX += period)
+            DrawTextAt(surface, text, font, color, baseX, originY);
+    }
+
+    private static void DrawTextAt(RegionSurface surface, string text, FontDefinition font, Rgb color, int x, int y)
+    {
+        int cursorX = x;
+        for (int i = 0; i < text.Length; i++)
+        {
+            var glyph = font.Glyphs[text[i]];
+            // Skip glyphs fully outside the surface for efficiency; SetPixel still clips.
+            if (cursorX + glyph.Width > 0 && cursorX < surface.Width)
+                TextLayout.DrawGlyph(surface, glyph, cursorX, y, color);
+            cursorX += glyph.Width;
+            if (i + 1 < text.Length) cursorX += font.CharacterSpacing;
+        }
+    }
+
+    // ---- system metric (text) --------------------------------------------
+
+    private static void RenderSystemMetric(RegionSurface surface, SystemMetricSettings s, RenderContext context)
+    {
+        string label = s.Label ?? SystemMetricsSnapshot.Label(s.Metric);
+        double? value = context.Metrics.Get(s.Metric);
+        string valueStr = value is double v
+            ? Math.Round(v, Math.Max(0, s.Decimals)).ToString($"F{Math.Max(0, s.Decimals)}")
+            : "--";
+        string unit = s.ShowUnit ? SystemMetricsSnapshot.Unit(s.Metric) : "";
+        string text = (label.Length > 0 ? label + " " : "") + valueStr + unit;
+
+        var registry = BuiltinFonts.Registry;
+        bool requireWidth = s.Overflow == TextOverflow.Error;
+        var font = TextLayout.ResolveFont(registry, s.Font, surface.Width, surface.Height, f =>
+        {
+            bool coverage = font_covers(f, text);
+            int? minWidth = coverage ? (requireWidth ? TextLayout.MeasureWidth(f, text) : 1) : null;
+            return new TextLayout.FitRequirement(coverage, minWidth, f.GlyphHeight);
+        });
+
+        TextLayout.DrawText(surface, text, font, Rgb.FromHex(s.Color),
+            s.HorizontalAlignment, s.VerticalAlignment, s.Overflow);
+    }
+
+    // ---- metric bar -------------------------------------------------------
+
+    private static void RenderMetricBar(RegionSurface surface, MetricBarSettings s, RenderContext context)
+    {
+        var (dMin, dMax) = SystemMetricsSnapshot.DefaultRange(s.Metric);
+        double min = s.Min ?? dMin;
+        double max = s.Max ?? dMax;
+        double span = max - min;
+        double value = context.Metrics.Get(s.Metric) ?? min;
+        double fraction = span <= 0 ? 0 : Math.Clamp((value - min) / span, 0.0, 1.0);
+
+        surface.FillRect(0, 0, surface.Width, surface.Height, Rgb.FromHex(s.TrackColor));
+        int fill = (int)Math.Round(fraction * surface.Width);
+        if (fill <= 0) return;
+        int x = s.Reversed ? surface.Width - fill : 0;
+        surface.FillRect(x, 0, fill, surface.Height, Rgb.FromHex(s.Color), effectEligible: true);
+    }
+
+    // ---- built-in icon ----------------------------------------------------
+
+    private static void RenderBuiltInIcon(RegionSurface surface, BuiltInIconSettings s)
+    {
+        var icon = BuiltinIcons.Get(s.Icon);
+        int originX = TextLayout.HorizontalOrigin(surface.Width, icon.Width, s.HorizontalAlignment);
+        int originY = TextLayout.VerticalOrigin(surface.Height, icon.Height, s.VerticalAlignment);
+        var color = Rgb.FromHex(s.Color);
+        for (int y = 0; y < icon.Height; y++)
+            for (int x = 0; x < icon.Width; x++)
+                if (icon.At(x, y))
+                    surface.SetPixel(originX + x, originY + y, color);
     }
 
     // ---- helpers ----------------------------------------------------------

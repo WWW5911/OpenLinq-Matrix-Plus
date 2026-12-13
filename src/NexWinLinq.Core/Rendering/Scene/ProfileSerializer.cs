@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering;
 using NexWinLinq.Core.Rendering.Fonts;
@@ -125,6 +126,58 @@ public static class ProfileSerializer
                     ["verticalAlignment"] = VAlign(d.VerticalAlignment),
                     ["font"] = d.Font.Value(),
                     ["overflow"] = Overflow(d.Overflow),
+                };
+            case ScrollingTextSettings st:
+                return new JsonObject
+                {
+                    ["type"] = "scrollingText",
+                    ["content"] = st.Content,
+                    ["color"] = st.Color,
+                    ["font"] = st.Font.Value(),
+                    ["verticalAlignment"] = VAlign(st.VerticalAlignment),
+                    ["uppercase"] = st.Uppercase,
+                    ["speed"] = st.Speed,
+                    ["gap"] = st.Gap,
+                };
+            case SystemMetricSettings sm:
+            {
+                var o = new JsonObject
+                {
+                    ["type"] = "systemMetric",
+                    ["metric"] = Metric(sm.Metric),
+                    ["showUnit"] = sm.ShowUnit,
+                    ["decimals"] = sm.Decimals,
+                    ["color"] = sm.Color,
+                    ["font"] = sm.Font.Value(),
+                    ["horizontalAlignment"] = HAlign(sm.HorizontalAlignment),
+                    ["verticalAlignment"] = VAlign(sm.VerticalAlignment),
+                    ["overflow"] = Overflow(sm.Overflow),
+                };
+                if (sm.Label is not null) o["label"] = sm.Label;
+                return o;
+            }
+            case MetricBarSettings mb:
+            {
+                var o = new JsonObject
+                {
+                    ["type"] = "metricBar",
+                    ["metric"] = Metric(mb.Metric),
+                    ["color"] = mb.Color,
+                    ["trackColor"] = mb.TrackColor,
+                    ["reversed"] = mb.Reversed,
+                };
+                if (mb.Min is double mn) o["min"] = mn;
+                if (mb.Max is double mx) o["max"] = mx;
+                return o;
+            }
+            case BuiltInIconSettings bi:
+                return new JsonObject
+                {
+                    ["type"] = "builtInIcon",
+                    ["icon"] = Icon(bi.Icon),
+                    ["color"] = bi.Color,
+                    ["horizontalAlignment"] = HAlign(bi.HorizontalAlignment),
+                    ["verticalAlignment"] = VAlign(bi.VerticalAlignment),
                 };
             default:
                 throw new ProfileFormatException($"cannot serialize widget '{s.Type}'.");
@@ -258,6 +311,44 @@ public static class ProfileSerializer
                 Font = ParseFont(GetString(o, "font", required: false, where)),
                 Overflow = ParseOverflow(GetString(o, "overflow", required: false, where)),
             },
+            "scrollingText" => new ScrollingTextSettings
+            {
+                Content = GetString(o, "content", required: false, where) ?? "SCROLLING TEXT",
+                Color = GetString(o, "color", required: false, where) ?? "#FFFFFF",
+                Font = ParseFont(GetString(o, "font", required: false, where)),
+                VerticalAlignment = ParseVAlign(GetString(o, "verticalAlignment", required: false, where)),
+                Uppercase = GetBool(o, "uppercase", required: false, where) ?? false,
+                Speed = GetDouble(o, "speed", required: false, where) ?? 10.0,
+                Gap = GetInt(o, "gap", required: false, where) ?? 6,
+            },
+            "systemMetric" => new SystemMetricSettings
+            {
+                Metric = ParseMetric(GetString(o, "metric", required: false, where)),
+                Label = GetString(o, "label", required: false, where),
+                ShowUnit = GetBool(o, "showUnit", required: false, where) ?? true,
+                Decimals = GetInt(o, "decimals", required: false, where) ?? 0,
+                Color = GetString(o, "color", required: false, where) ?? "#FFFFFF",
+                Font = ParseFont(GetString(o, "font", required: false, where)),
+                HorizontalAlignment = ParseHAlign(GetString(o, "horizontalAlignment", required: false, where)),
+                VerticalAlignment = ParseVAlign(GetString(o, "verticalAlignment", required: false, where)),
+                Overflow = ParseOverflow(GetString(o, "overflow", required: false, where)),
+            },
+            "metricBar" => new MetricBarSettings
+            {
+                Metric = ParseMetric(GetString(o, "metric", required: false, where)),
+                Min = GetDouble(o, "min", required: false, where),
+                Max = GetDouble(o, "max", required: false, where),
+                Color = GetString(o, "color", required: false, where) ?? "#F2A3C3",
+                TrackColor = GetString(o, "trackColor", required: false, where) ?? "#2B1E2A",
+                Reversed = GetBool(o, "reversed", required: false, where) ?? false,
+            },
+            "builtInIcon" => new BuiltInIconSettings
+            {
+                Icon = ParseIcon(GetString(o, "icon", required: false, where)),
+                Color = GetString(o, "color", required: false, where) ?? "#F7B7D2",
+                HorizontalAlignment = ParseHAlign(GetString(o, "horizontalAlignment", required: false, where)),
+                VerticalAlignment = ParseVAlign(GetString(o, "verticalAlignment", required: false, where)),
+            },
             _ => throw new ProfileFormatException($"{where}.widget: unknown or unsupported type '{type}'."),
         };
     }
@@ -336,6 +427,52 @@ public static class ProfileSerializer
         try { return FontChoiceExtensions.ParseFontChoice(v); }
         catch (ArgumentException ex) { throw new ProfileFormatException(ex.Message); }
     }
+
+    private static string Metric(MetricKind m) => m switch
+    {
+        MetricKind.CpuLoad => "cpuLoad",
+        MetricKind.CpuTemp => "cpuTemp",
+        MetricKind.GpuLoad => "gpuLoad",
+        MetricKind.GpuTemp => "gpuTemp",
+        MetricKind.MemoryUsed => "memoryUsed",
+        MetricKind.FanRpm => "fanRpm",
+        _ => "cpuLoad",
+    };
+
+    private static MetricKind ParseMetric(string? v) => v switch
+    {
+        null or "cpuLoad" => MetricKind.CpuLoad,
+        "cpuTemp" => MetricKind.CpuTemp,
+        "gpuLoad" => MetricKind.GpuLoad,
+        "gpuTemp" => MetricKind.GpuTemp,
+        "memoryUsed" => MetricKind.MemoryUsed,
+        "fanRpm" => MetricKind.FanRpm,
+        _ => throw new ProfileFormatException($"unknown metric '{v}'."),
+    };
+
+    private static string Icon(IconGlyph i) => i switch
+    {
+        IconGlyph.Cpu => "cpu",
+        IconGlyph.Gpu => "gpu",
+        IconGlyph.Thermometer => "thermometer",
+        IconGlyph.Fan => "fan",
+        IconGlyph.Memory => "memory",
+        IconGlyph.Heart => "heart",
+        IconGlyph.Blossom => "blossom",
+        _ => "blossom",
+    };
+
+    private static IconGlyph ParseIcon(string? v) => v switch
+    {
+        null or "blossom" => IconGlyph.Blossom,
+        "cpu" => IconGlyph.Cpu,
+        "gpu" => IconGlyph.Gpu,
+        "thermometer" => IconGlyph.Thermometer,
+        "fan" => IconGlyph.Fan,
+        "memory" => IconGlyph.Memory,
+        "heart" => IconGlyph.Heart,
+        _ => throw new ProfileFormatException($"unknown icon '{v}'."),
+    };
 
     // ---- primitive readers ------------------------------------------------
 

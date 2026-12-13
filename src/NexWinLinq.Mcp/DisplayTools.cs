@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
 using NexWinLinq.Core.Runtime;
@@ -140,6 +141,104 @@ public static class DisplayTools
 
         reg.Add(new ToolDefinition
         {
+            Name = "get_metrics",
+            Description = "Read current system sensors (CPU/GPU load & temperature, memory %, fan rpm). "
+                        + "A null value means the sensor is unavailable (temperatures/fan usually need elevation).",
+            InputSchema = Obj(),
+            Handler = _ =>
+            {
+                var m = display.SampleMetrics();
+                var o = new JsonObject
+                {
+                    ["cpuLoadPercent"] = m.CpuLoadPercent,
+                    ["cpuTempC"] = m.CpuTempC,
+                    ["gpuLoadPercent"] = m.GpuLoadPercent,
+                    ["gpuTempC"] = m.GpuTempC,
+                    ["memoryUsedPercent"] = m.MemoryUsedPercent,
+                    ["fanRpm"] = m.FanRpm,
+                };
+                return Task.FromResult(o.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            },
+        });
+
+        reg.Add(new ToolDefinition
+        {
+            Name = "show_metric",
+            Description = "Show a single system metric as text filling the panel (e.g. \"CPU 42%\").",
+            InputSchema = Obj(
+                props: new JsonObject
+                {
+                    ["metric"] = Enum("Which metric.", "cpuLoad", "cpuTemp", "gpuLoad", "gpuTemp", "memoryUsed", "fanRpm"),
+                    ["label"] = Prop("string", "Prefix label; omit for the metric default, \"\" for none."),
+                    ["color"] = Prop("string", "Text color as #RRGGBB."),
+                },
+                required: new[] { "metric" }),
+            Handler = args =>
+            {
+                string? label = TryVal<string>(args, "label", out var l) ? l : null;
+                display.ShowMetric(ParseMetric(ReqStr(args, "metric")), label, Str(args, "color", "#FFFFFF"));
+                return Task.FromResult("Showing metric.");
+            },
+        });
+
+        reg.Add(new ToolDefinition
+        {
+            Name = "show_metric_bar",
+            Description = "Show a system metric as a horizontal bar filling the panel.",
+            InputSchema = Obj(
+                props: new JsonObject
+                {
+                    ["metric"] = Enum("Which metric.", "cpuLoad", "cpuTemp", "gpuLoad", "gpuTemp", "memoryUsed", "fanRpm"),
+                    ["color"] = Prop("string", "Bar color as #RRGGBB."),
+                },
+                required: new[] { "metric" }),
+            Handler = args =>
+            {
+                display.ShowMetricBar(ParseMetric(ReqStr(args, "metric")), Str(args, "color", "#F2A3C3"));
+                return Task.FromResult("Showing metric bar.");
+            },
+        });
+
+        reg.Add(new ToolDefinition
+        {
+            Name = "show_scrolling_text",
+            Description = "Scroll text across the panel. Host-animated (~1 fps); for a marquee this means steady "
+                        + "USB traffic, so prefer short runs.",
+            InputSchema = Obj(
+                props: new JsonObject
+                {
+                    ["text"] = Prop("string", "The text to scroll."),
+                    ["color"] = Prop("string", "Text color as #RRGGBB."),
+                    ["speed"] = Prop("number", "Pixels per second (default 10)."),
+                },
+                required: new[] { "text" }),
+            Handler = args =>
+            {
+                display.ShowScrollingText(ReqStr(args, "text"), Str(args, "color", "#FFFFFF"), Dbl(args, "speed") ?? 10.0);
+                return Task.FromResult("Scrolling text.");
+            },
+        });
+
+        reg.Add(new ToolDefinition
+        {
+            Name = "show_icon",
+            Description = "Show a built-in icon centered on the panel.",
+            InputSchema = Obj(
+                props: new JsonObject
+                {
+                    ["icon"] = Enum("Which icon.", "blossom", "cpu", "gpu", "thermometer", "fan", "memory", "heart"),
+                    ["color"] = Prop("string", "Icon color as #RRGGBB."),
+                },
+                required: new[] { "icon" }),
+            Handler = args =>
+            {
+                display.ShowIcon(ParseIcon(ReqStr(args, "icon")), Str(args, "color", "#F7B7D2"));
+                return Task.FromResult("Showing icon.");
+            },
+        });
+
+        reg.Add(new ToolDefinition
+        {
             Name = "apply_profile",
             Description = "Apply a complete custom layout to the panel: a schema-v2 profile object with canvas, "
                         + "regions (each with x/y/width/height and a widget) and an optional effect. "
@@ -266,5 +365,28 @@ public static class DisplayTools
         "center" => HorizontalAlignment.Center,
         "end" => HorizontalAlignment.End,
         _ => throw new ArgumentException($"unknown align '{v}'."),
+    };
+
+    private static MetricKind ParseMetric(string v) => v switch
+    {
+        "cpuLoad" => MetricKind.CpuLoad,
+        "cpuTemp" => MetricKind.CpuTemp,
+        "gpuLoad" => MetricKind.GpuLoad,
+        "gpuTemp" => MetricKind.GpuTemp,
+        "memoryUsed" => MetricKind.MemoryUsed,
+        "fanRpm" => MetricKind.FanRpm,
+        _ => throw new ArgumentException($"unknown metric '{v}'."),
+    };
+
+    private static IconGlyph ParseIcon(string v) => v switch
+    {
+        "blossom" => IconGlyph.Blossom,
+        "cpu" => IconGlyph.Cpu,
+        "gpu" => IconGlyph.Gpu,
+        "thermometer" => IconGlyph.Thermometer,
+        "fan" => IconGlyph.Fan,
+        "memory" => IconGlyph.Memory,
+        "heart" => IconGlyph.Heart,
+        _ => throw new ArgumentException($"unknown icon '{v}'."),
     };
 }
