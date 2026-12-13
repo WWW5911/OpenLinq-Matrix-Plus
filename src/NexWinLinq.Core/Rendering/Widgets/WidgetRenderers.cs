@@ -1,0 +1,190 @@
+using NexWinLinq.Core.Rendering.Fonts;
+
+namespace NexWinLinq.Core.Rendering.Widgets;
+
+/// <summary>Context supplied to a widget renderer. Port of RenderContext.</summary>
+public sealed record RenderContext
+{
+    public required DateTimeOffset WallClock { get; init; }
+    public required double AnimationTime { get; init; }
+    public required int RegionWidth { get; init; }
+    public required int RegionHeight { get; init; }
+    // SystemMetricsSnapshot comes in a later milestone.
+}
+
+/// <summary>
+/// Deterministic widget renderers (static text, clock, date). Ports of the
+/// corresponding modules under src/nextuxlinq/rendering_v2/widgets/.
+/// </summary>
+public static class WidgetRenderers
+{
+    private const string ClockCharacters = "0123456789:";
+    private static readonly string[] GermanWeekdayAbbreviations =
+        { "MO.", "DI.", "MI.", "DO.", "FR.", "SA.", "SO." };
+
+    public static void Render(RegionSurface surface, WidgetSettings settings, RenderContext context)
+    {
+        switch (settings)
+        {
+            case BlankSettings: return; // region background only
+            case StaticTextSettings s: RenderStaticText(surface, s); return;
+            case ClockSettings s: RenderClock(surface, s, context); return;
+            case DateSettings s: RenderDate(surface, s, context); return;
+            default:
+                throw new NotSupportedException($"Widget '{settings.Type}' is not yet implemented in NexWinLinq.");
+        }
+    }
+
+    // ---- static text ------------------------------------------------------
+
+    private static void RenderStaticText(RegionSurface surface, StaticTextSettings s)
+    {
+        var registry = BuiltinFonts.Registry;
+        string normalized = TextLayout.NormalizeText(s.Content, s.Uppercase);
+        bool requireWidth = s.Overflow == TextOverflow.Error;
+
+        var font = TextLayout.ResolveFont(registry, s.Font, surface.Width, surface.Height, f =>
+        {
+            bool coverage = font_covers(f, normalized);
+            int? minWidth = coverage ? (requireWidth ? TextLayout.MeasureWidth(f, normalized) : 1) : null;
+            return new TextLayout.FitRequirement(coverage, minWidth, f.GlyphHeight);
+        });
+
+        TextLayout.DrawText(surface, normalized, font, Rgb.FromHex(s.Color),
+            s.HorizontalAlignment, s.VerticalAlignment, s.Overflow);
+    }
+
+    // ---- clock ------------------------------------------------------------
+
+    public static string FormatClock(DateTime value, ClockFormat format, bool showSeconds)
+    {
+        string hour = format == ClockFormat.Hour24
+            ? value.Hour.ToString("D2")
+            : (value.Hour % 12 == 0 ? 12 : value.Hour % 12).ToString();
+        string result = $"{hour}:{value.Minute:D2}";
+        if (showSeconds) result += $":{value.Second:D2}";
+        return result;
+    }
+
+    private static int ClockMinimumWidth(FontDefinition font, ClockSettings s)
+    {
+        IEnumerable<string> hours = s.Format == ClockFormat.Hour24
+            ? Enumerable.Range(0, 24).Select(h => h.ToString("D2"))
+            : Enumerable.Range(1, 12).Select(h => h.ToString());
+        var twoDigit = Enumerable.Range(0, 60).Select(v => v.ToString("D2")).ToList();
+        int hourWidth = hours.Max(v => TextLayout.MeasureWidth(font, v));
+        int minuteWidth = twoDigit.Max(v => TextLayout.MeasureWidth(font, v));
+        int sepWidth = font.Glyphs[':'].Width;
+        int width = hourWidth + sepWidth + minuteWidth + font.CharacterSpacing * 2;
+        if (s.ShowSeconds) width += sepWidth + minuteWidth + font.CharacterSpacing * 2;
+        return width;
+    }
+
+    private static void RenderClock(RegionSurface surface, ClockSettings s, RenderContext context)
+    {
+        var registry = BuiltinFonts.Registry;
+        DateTime value = ResolveWallClock(context.WallClock, s.TimeZone);
+        string text = FormatClock(value, s.Format, s.ShowSeconds);
+
+        var font = TextLayout.ResolveFont(registry, s.Font, surface.Width, surface.Height, f =>
+        {
+            bool coverage = font_covers(f, ClockCharacters);
+            int? minWidth = coverage ? ClockMinimumWidth(f, s) : null;
+            return new TextLayout.FitRequirement(coverage, minWidth, f.GlyphHeight);
+        });
+
+        int measured = TextLayout.MeasureWidth(font, text);
+        int originX = TextLayout.HorizontalOrigin(surface.Width, measured, s.HorizontalAlignment);
+        int originY = TextLayout.VerticalOrigin(surface.Height, font.GlyphHeight, s.VerticalAlignment);
+        var color = Rgb.FromHex(s.Color);
+        bool separatorsVisible = !s.BlinkSeparator || PyMod(context.AnimationTime, 1.0) < 0.5;
+
+        int cursorX = originX;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            var glyph = font.Glyphs[c];
+            if (c != ':' || separatorsVisible)
+                TextLayout.DrawGlyph(surface, glyph, cursorX, originY, color);
+            cursorX += glyph.Width;
+            if (i + 1 < text.Length) cursorX += font.CharacterSpacing;
+        }
+    }
+
+    // ---- date -------------------------------------------------------------
+
+    public static string FormatDate(DateTime value, DateFormat format)
+    {
+        string dayMonth = $"{value.Day:D2}.{value.Month:D2}.";
+        return format switch
+        {
+            DateFormat.DayMonthFullYear => $"{dayMonth}{value.Year:D4}",
+            DateFormat.DayMonthShortYear => $"{dayMonth}{value.Year % 100:D2}",
+            DateFormat.DayMonth => dayMonth,
+            DateFormat.WeekdayDayMonth => $"{GermanWeekdayAbbreviations[PythonWeekday(value)]} {dayMonth}",
+            _ => throw new NotSupportedException("date format unavailable"),
+        };
+    }
+
+    private static string[] DateCandidates(DateFormat format) => format switch
+    {
+        DateFormat.DayMonthFullYear => new[] { "88.88.8888" },
+        DateFormat.DayMonthShortYear => new[] { "88.88.88" },
+        DateFormat.DayMonth => new[] { "88.88." },
+        DateFormat.WeekdayDayMonth => GermanWeekdayAbbreviations.Select(w => $"{w} 88.88.").ToArray(),
+        _ => throw new NotSupportedException("date format unavailable"),
+    };
+
+    private static void RenderDate(RegionSurface surface, DateSettings s, RenderContext context)
+    {
+        var registry = BuiltinFonts.Registry;
+        DateTime value = ResolveWallClock(context.WallClock, s.TimeZone);
+        string text = FormatDate(value, s.Format);
+        var candidates = DateCandidates(s.Format);
+        var required = new HashSet<char>("0123456789");
+        foreach (var cand in candidates) foreach (var c in cand) required.Add(c);
+        bool requireWidth = s.Overflow == TextOverflow.Error;
+
+        var font = TextLayout.ResolveFont(registry, s.Font, surface.Width, surface.Height, f =>
+        {
+            bool coverage = required.All(f.Supports);
+            int? minWidth = coverage ? (requireWidth ? candidates.Max(c => TextLayout.MeasureWidth(f, c)) : 1) : null;
+            return new TextLayout.FitRequirement(coverage, minWidth, f.GlyphHeight);
+        });
+
+        TextLayout.DrawText(surface, text, font, Rgb.FromHex(s.Color),
+            s.HorizontalAlignment, s.VerticalAlignment, s.Overflow);
+    }
+
+    // ---- helpers ----------------------------------------------------------
+
+    private static bool font_covers(FontDefinition font, string text)
+    {
+        foreach (var c in text) if (!font.Supports(c)) return false;
+        return true;
+    }
+
+    private static double PyMod(double value, double modulus)
+    {
+        double r = value % modulus;
+        return r < 0 ? r + modulus : r;
+    }
+
+    private static int PythonWeekday(DateTime value) => ((int)value.DayOfWeek + 6) % 7; // Monday=0
+
+    /// <summary>Resolve the wall clock into the configured time zone.</summary>
+    private static DateTime ResolveWallClock(DateTimeOffset wallClock, string timeZone)
+    {
+        if (string.Equals(timeZone, "local", StringComparison.Ordinal))
+            return wallClock.LocalDateTime;
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(timeZone);
+            return TimeZoneInfo.ConvertTime(wallClock, tz).DateTime;
+        }
+        catch
+        {
+            return wallClock.LocalDateTime;
+        }
+    }
+}

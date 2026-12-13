@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="NexWinLinq.App.Controls.BlossomIcon">
+  <!-- A stylized yae-zakura (layered cherry blossom): an outer ring of 5 petals,
+       an inner offset ring of 5 petals, and a golden stamen center. -->
+  <Viewbox Stretch="Uniform">
+    <Canvas Width="48" Height="48">
+      <!-- outer layer -->
+      <Canvas.Styles>
+        <Style Selector="Path.petal">
+          <Setter Property="Fill" Value="{DynamicResource SakuraPetalBrush}" />
+          <Setter Property="Data" Value="M24,22 C17,18 17,8 22,3 L24,6 L26,3 C31,8 31,18 24,22 Z" />
+        </Style>
+        <Style Selector="Path.petalInner">
+          <Setter Property="Fill" Value="{DynamicResource SakuraPetalInnerBrush}" />
+          <Setter Property="Data" Value="M24,24 C19,21 19,13 23,9 L24,11 L25,9 C29,13 29,21 24,24 Z" />
+        </Style>
+      </Canvas.Styles>
+
+      <Path Classes="petal"><Path.RenderTransform><RotateTransform Angle="0" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petal"><Path.RenderTransform><RotateTransform Angle="72" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petal"><Path.RenderTransform><RotateTransform Angle="144" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petal"><Path.RenderTransform><RotateTransform Angle="216" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petal"><Path.RenderTransform><RotateTransform Angle="288" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+
+      <!-- inner layer, rotated 36° to peek between the outer petals -->
+      <Path Classes="petalInner"><Path.RenderTransform><RotateTransform Angle="36" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petalInner"><Path.RenderTransform><RotateTransform Angle="108" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petalInner"><Path.RenderTransform><RotateTransform Angle="180" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petalInner"><Path.RenderTransform><RotateTransform Angle="252" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+      <Path Classes="petalInner"><Path.RenderTransform><RotateTransform Angle="324" CenterX="24" CenterY="24"/></Path.RenderTransform></Path>
+
+      <Ellipse Width="7" Height="7" Canvas.Left="20.5" Canvas.Top="20.5" Fill="{DynamicResource SakuraStamenBrush}" />
+    </Canvas>
+  </Viewbox>
+</UserControl>

@@ -1,0 +1,135 @@
+using System.Diagnostics;
+using NexWinLinq.Core.Hardware;
+using NexWinLinq.Core.Rendering;
+using NexWinLinq.Core.Rendering.Scene;
+using NexWinLinq.Core.Rendering.Widgets;
+
+namespace NexWinLinq.Core.Runtime;
+
+/// <summary>
+/// Owns the active scene profile and drives rendering at a cadence matched to
+/// the content, submitting composed device frames to the <see cref="DeviceWorker"/>.
+///
+/// Low background footprint by design:
+///  * Static content renders once; the timer then sleeps (no repeats).
+///  * Time-only content (clock/date) ticks once per second.
+///  * Animated content (moving rainbow) ticks at a capped FPS.
+///  * The DeviceWorker suppresses duplicate frames, so an unchanged panel costs
+///    zero USB traffic regardless of tick rate.
+/// </summary>
+public sealed class SceneRunner : IDisposable
+{
+    private readonly Compositor _compositor = new();
+    private readonly DeviceWorker _worker;
+    private readonly Timer _timer;
+    private readonly Stopwatch _animationClock = Stopwatch.StartNew();
+    private readonly object _lock = new();        // guards _profile
+    private readonly object _renderLock = new();  // serializes rendering + submit
+
+    private ProfileConfigV2? _profile;
+    private bool _disposed;
+
+    /// <summary>Frames per second for animated content (kept modest for device headroom and low footprint).</summary>
+    public int AnimationFps { get; set; } = 10;
+
+    public SceneRunner(DeviceWorker worker)
+    {
+        _worker = worker;
+        _timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>Raised (off the UI thread) with a copy of the composed device frame, for preview.</summary>
+    public event Action<byte[]>? FrameRendered;
+
+    /// <summary>Raised when composition fails (e.g. unsupported glyph / content too wide); null clears.</summary>
+    public event Action<string?>? RenderError;
+
+    public ProfileConfigV2? Profile { get { lock (_lock) return _profile; } }
+
+    public void SetProfile(ProfileConfigV2 profile)
+    {
+        profile.Validate();
+        int interval;
+        lock (_lock)
+        {
+            _profile = profile;
+            interval = ComputeIntervalMs(profile);
+        }
+        // Pause any running animation timer so an in-flight tick cannot race the
+        // switch, render the new profile immediately (never skipped), then resume.
+        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        RenderCurrent(force: true);
+        if (interval != Timeout.Infinite)
+            _timer.Change(interval, interval);
+    }
+
+    private void Tick()
+    {
+        if (_disposed) return;
+        RenderCurrent(force: false);
+    }
+
+    /// <summary>
+    /// Compose the current profile and submit/preview it. All rendering is
+    /// serialized by <see cref="_renderLock"/> so a timer tick and a SetProfile
+    /// call never overlap (the source of the earlier random misbehaviour).
+    /// Timer ticks skip if a render is already running; a forced render waits.
+    /// </summary>
+    private void RenderCurrent(bool force)
+    {
+        if (_disposed) return;
+        bool taken = false;
+        if (force) Monitor.Enter(_renderLock, ref taken);
+        else Monitor.TryEnter(_renderLock, ref taken);
+        if (!taken) return;
+        try
+        {
+            ProfileConfigV2? profile;
+            lock (_lock) profile = _profile;
+            if (profile is null) return;
+
+            double animationTime = _animationClock.Elapsed.TotalSeconds;
+            RenderResult result;
+            try
+            {
+                result = _compositor.Render(profile, DateTimeOffset.Now, animationTime);
+                RenderError?.Invoke(null);
+            }
+            catch (Exception ex)
+            {
+                RenderError?.Invoke(ex.Message);
+                return;
+            }
+
+            var device = result.DeviceFramebuffer;
+            try { _worker.SubmitFrame(device); } catch { /* worker not accepting yet; preview still updates */ }
+            FrameRendered?.Invoke(device);
+        }
+        finally
+        {
+            if (taken) Monitor.Exit(_renderLock);
+        }
+    }
+
+    private int ComputeIntervalMs(ProfileConfigV2 profile)
+    {
+        bool animated = profile.Effect is ForegroundRainbowEffect { Speed: > 0 };
+        if (animated) return Math.Max(1, 1000 / Math.Max(1, AnimationFps));
+        if (HasTimeWidget(profile)) return 1000;
+        return Timeout.Infinite; // static
+    }
+
+    private static bool HasTimeWidget(ProfileConfigV2 profile)
+    {
+        foreach (var r in profile.Regions)
+            if (r.Enabled && r.Widget.Settings is ClockSettings or DateSettings)
+                return true;
+        return false;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _timer.Dispose();
+    }
+}

@@ -1,0 +1,58 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="NexWinLinq.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Styles>
+    <FluentTheme />
+
+    <!-- Accent (sakura) buttons -->
+    <Style Selector="Button.accent">
+      <Setter Property="Background" Value="{DynamicResource SakuraAccentBrush}" />
+      <Setter Property="Foreground" Value="#2A0E1C" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="14,7" />
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource SakuraAccentHoverBrush}" />
+      <Setter Property="Foreground" Value="#2A0E1C" />
+    </Style>
+
+    <!-- Preset / secondary buttons -->
+    <Style Selector="Button.ghost">
+      <Setter Property="Background" Value="#33311F2D" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="12,7" />
+    </Style>
+    <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#55E06A98" />
+    </Style>
+  </Application.Styles>
+
+  <Application.Resources>
+    <!-- 八重櫻 (yae-zakura) palette -->
+    <Color x:Key="SakuraBg1">#201320</Color>
+    <Color x:Key="SakuraBg2">#160E16</Color>
+    <SolidColorBrush x:Key="SakuraCardBrush" Color="#2B1E2A" />
+    <SolidColorBrush x:Key="SakuraCardBorderBrush" Color="#3E2C3B" />
+    <SolidColorBrush x:Key="SakuraAccentBrush" Color="#F2A3C3" />
+    <SolidColorBrush x:Key="SakuraAccentHoverBrush" Color="#F7BBD4" />
+    <SolidColorBrush x:Key="SakuraAccentDeepBrush" Color="#E06A98" />
+    <SolidColorBrush x:Key="SakuraPetalBrush" Color="#F7B7D2" />
+    <SolidColorBrush x:Key="SakuraPetalInnerBrush" Color="#FBD2E3" />
+    <SolidColorBrush x:Key="SakuraStamenBrush" Color="#F7D77A" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F3E6ED" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C7A9BA" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8E7686" />
+    <SolidColorBrush x:Key="ConnectedBrush" Color="#A8D59A" />
+    <SolidColorBrush x:Key="DisconnectedBrush" Color="#7A6A76" />
+
+    <LinearGradientBrush x:Key="WindowBackgroundBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#201320" />
+      <GradientStop Offset="1" Color="#160E16" />
+    </LinearGradientBrush>
+  </Application.Resources>
+</Application>

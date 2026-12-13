@@ -1,0 +1,132 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NexWinLinq.App.ViewModels"
+        xmlns:conv="using:NexWinLinq.App.Converters"
+        xmlns:ctl="using:NexWinLinq.App.Controls"
+        x:Class="NexWinLinq.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Width="580" Height="760"
+        MinWidth="500" MinHeight="620"
+        Title="NexWinLinq — 八重櫻"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+  <Window.Resources>
+    <conv:BoolToBrushConverter x:Key="StatusBrush"
+        TrueBrush="{StaticResource ConnectedBrush}" FalseBrush="{StaticResource DisconnectedBrush}" />
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SakuraCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16" />
+      <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+    <Style Selector="TextBlock.h">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource SakuraAccentBrush}" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+  </Window.Styles>
+
+  <Grid>
+    <!-- faint background blossoms -->
+    <Canvas IsHitTestVisible="False">
+      <ctl:BlossomIcon Width="150" Height="150" Opacity="0.05" Canvas.Right="-30" Canvas.Top="20" />
+      <ctl:BlossomIcon Width="90" Height="90" Opacity="0.04" Canvas.Left="-18" Canvas.Bottom="40" />
+    </Canvas>
+
+    <ScrollViewer Padding="20">
+      <StackPanel>
+
+        <!-- Header -->
+        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,16" VerticalAlignment="Center">
+          <ctl:BlossomIcon Width="40" Height="40" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="NexWinLinq" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="Phanteks Matrix900 · 八重櫻" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center"
+                      HorizontalAlignment="Right" Margin="20,0,0,0">
+            <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                     Fill="{Binding DeviceAvailable, Converter={StaticResource StatusBrush}}" />
+            <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" FontSize="12" />
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Preview -->
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="h" Text="{Binding SceneName, StringFormat='PANEL · {0}'}" />
+            <Border Background="#000000" CornerRadius="8" Padding="10" HorizontalAlignment="Center">
+              <Image Name="PreviewImage" Source="{Binding PreviewBitmap}"
+                     Width="486" Height="54" Stretch="Fill"
+                     RenderOptions.BitmapInterpolationMode="None" />
+            </Border>
+          </StackPanel>
+        </Border>
+
+        <!-- Scenes -->
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="h" Text="SCENE" />
+            <WrapPanel>
+              <Button Classes="accent" Content="Clock" Command="{Binding ShowClockCommand}" Margin="0,0,8,8" />
+              <Button Classes="ghost" Content="Date" Command="{Binding ShowDateCommand}" Margin="0,0,8,8" />
+              <Button Classes="ghost" Content="Text" Command="{Binding ShowTextCommand}" Margin="0,0,8,8" />
+              <Button Classes="ghost" Content="Solid color" Command="{Binding ShowColorCommand}" Margin="0,0,8,8" />
+              <Button Classes="ghost" Content="Blank" Command="{Binding ShowBlankCommand}" Margin="0,0,8,8" />
+            </WrapPanel>
+            <CheckBox Content="🌸 Foreground rainbow" IsChecked="{Binding RainbowEnabled}"
+                      Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+          </StackPanel>
+        </Border>
+
+        <!-- Text options -->
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h" Text="TEXT &amp; COLORS" />
+            <TextBox Text="{Binding TextInput}" Watermark="Text to display" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ComboBox ItemsSource="{Binding AlignOptions}" SelectedItem="{Binding SelectedAlign, Mode=TwoWay}" Width="110" />
+              <TextBox Text="{Binding FgColorHex}" Width="110" Watermark="#RRGGBB (fg)" />
+              <TextBox Text="{Binding ColorHex}" Width="110" Watermark="#RRGGBB (solid)" />
+            </StackPanel>
+            <TextBlock Text="Pick a scene again after changing text or colors to apply." FontSize="11"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Brightness -->
+        <Border Classes="card">
+          <StackPanel>
+            <TextBlock Classes="h" Text="BRIGHTNESS" />
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ComboBox ItemsSource="{Binding BrightnessOptions}" SelectedItem="{Binding SelectedBrightness, Mode=TwoWay}" Width="100" />
+              <Button Classes="accent" Content="Apply" Command="{Binding ApplyBrightnessCommand}" />
+              <TextBlock Text="%" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding ErrorText}" Foreground="#F58AA8" TextWrapping="Wrap"
+                   IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Margin="2,0,0,12" />
+
+        <Expander Header="Details" Background="{DynamicResource SakuraCardBrush}" Padding="4">
+          <StackPanel Margin="4,8" Spacing="6">
+            <TextBlock Text="{Binding RenderInfo}" Foreground="{DynamicResource SakuraAccentBrush}"
+                       TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
+            <TextBlock Text="{Binding DetailStats}" Foreground="{DynamicResource TextSecondaryBrush}"
+                       TextWrapping="Wrap" FontFamily="Consolas,monospace" FontSize="12" />
+            <TextBlock Text="{Binding DevicePath}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" FontSize="11" />
+          </StackPanel>
+        </Expander>
+
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</Window>
