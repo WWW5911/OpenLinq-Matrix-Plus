@@ -9,7 +9,7 @@ namespace NexWinLinq.Core.Runtime;
 /// submits it to the <see cref="DeviceWorker"/>. The tick interval IS the cadence —
 /// when driving the panel it is <see cref="DeviceIntervalMs"/> (the device-safe
 /// rate, since the Matrix900 must settle between full-image commits); preview-only
-/// playback runs at the animation's own frame rate.
+/// playback runs at the animation's own frame rate. Supports Play/Pause/Resume/Stop.
 ///
 /// The caller is responsible for pausing the <see cref="SceneRunner"/> while an
 /// animation plays to the device, so the two do not both drive the panel.
@@ -45,6 +45,9 @@ public sealed class AnimationPlayer : IDisposable
 
     public bool IsPlaying { get; private set; }
 
+    /// <summary>True when playback is held on the current frame (paused, not stopped).</summary>
+    public bool IsPaused { get; private set; }
+
     public void Play(FrameAnimation animation, bool toDevice)
     {
         if (animation.Count == 0) return;
@@ -55,6 +58,7 @@ public sealed class AnimationPlayer : IDisposable
             _toDevice = toDevice;
             _index = 0;
             IsPlaying = true;
+            IsPaused = false;
             // When driving the panel, step at the device-safe cadence (every frame
             // in order). Preview-only playback runs at the animation's own speed.
             interval = toDevice ? Math.Max(1, DeviceIntervalMs) : animation.FrameIntervalMs;
@@ -63,11 +67,44 @@ public sealed class AnimationPlayer : IDisposable
         _timer.Change(interval, interval);
     }
 
+    /// <summary>
+    /// Hold playback on the current frame: stop advancing and stop pushing new
+    /// frames, but keep the animation loaded so <see cref="Resume"/> can continue.
+    /// The panel keeps showing the last frame (nothing new is sent).
+    /// </summary>
+    public void Pause()
+    {
+        lock (_gate)
+        {
+            if (_animation is null || !IsPlaying) return;
+            IsPlaying = false;
+            IsPaused = true;
+        }
+        _timer.Change(Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>Continue a paused animation from the frame it was holding.</summary>
+    public void Resume()
+    {
+        int interval;
+        FrameAnimation? animation;
+        lock (_gate)
+        {
+            if (_animation is null || !IsPaused) return;
+            animation = _animation;
+            IsPlaying = true;
+            IsPaused = false;
+            interval = _toDevice ? Math.Max(1, DeviceIntervalMs) : animation.FrameIntervalMs;
+        }
+        _timer.Change(interval, interval);
+    }
+
     public void Stop()
     {
         lock (_gate)
         {
             IsPlaying = false;
+            IsPaused = false;
             _animation = null;
         }
         _timer.Change(Timeout.Infinite, Timeout.Infinite);

@@ -94,9 +94,19 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private HorizontalAlignment _selectedAlign = HorizontalAlignment.Center;
     [ObservableProperty] private bool _rainbowEnabled;
 
-    [ObservableProperty] private bool _animationLoaded;
-    [ObservableProperty] private bool _animationPlaying;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPlayAnimation))]
+    private bool _animationLoaded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPlayAnimation))]
+    private bool _animationPlaying;
+
+    [ObservableProperty] private bool _animationPaused;
     [ObservableProperty] private bool _playAnimationOnDevice = true;
+
+    /// <summary>Play is available once an animation is loaded and not already running.</summary>
+    public bool CanPlayAnimation => AnimationLoaded && !AnimationPlaying;
     [ObservableProperty] private string _animationInfo = "No animation loaded.";
     [ObservableProperty] private int _animationFps = 1;
 
@@ -185,6 +195,7 @@ public partial class MainViewModel : ObservableObject
             var animation = FrameAnimationLoader.Load(json);
             _animPlayer.Stop();
             AnimationPlaying = false;
+            AnimationPaused = false;
             _animation = animation;
             AnimationLoaded = true;
             AnimationInfo = $"{Path.GetFileName(path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
@@ -204,10 +215,23 @@ public partial class MainViewModel : ObservableObject
         TryRun(() =>
         {
             PauseRunnerForAnimation();
-            _animPlayer.Play(_animation, PlayAnimationOnDevice);
+            if (_animPlayer.IsPaused) _animPlayer.Resume();      // continue from the held frame
+            else _animPlayer.Play(_animation, PlayAnimationOnDevice);
             AnimationPlaying = true;
+            AnimationPaused = false;
             SceneName = "Animation (playing)";
         });
+    }
+
+    [RelayCommand]
+    private void PauseAnimation()
+    {
+        // Freeze on the current frame: stop advancing but DON'T hand the panel
+        // back to the scene loop, so the last frame stays on the display.
+        _animPlayer.Pause();
+        AnimationPlaying = false;
+        AnimationPaused = true;
+        SceneName = "Animation (paused)";
     }
 
     [RelayCommand]
@@ -215,6 +239,7 @@ public partial class MainViewModel : ObservableObject
     {
         _animPlayer.Stop();
         AnimationPlaying = false;
+        AnimationPaused = false;
         ResumeRunnerIfPaused();              // restore the previous scene on the panel
         SceneName = "Animation (ready)";
     }
@@ -226,6 +251,7 @@ public partial class MainViewModel : ObservableObject
         bool wasPlaying = AnimationPlaying;
         _animPlayer.Stop();
         AnimationPlaying = false;
+        AnimationPaused = false;
         _animation = _animation.MirroredHorizontally();
         UpdatePreview(_animation.DeviceFrames[0]);
         if (wasPlaying) PlayAnimation();
@@ -240,7 +266,12 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Stop any animation and hand the panel back to the scene loop. Called by every scene change.</summary>
     private void EnsureAnimationStopped()
     {
-        if (_animPlayer.IsPlaying) { _animPlayer.Stop(); AnimationPlaying = false; }
+        if (_animPlayer.IsPlaying || _animPlayer.IsPaused)
+        {
+            _animPlayer.Stop();
+            AnimationPlaying = false;
+            AnimationPaused = false;
+        }
         ResumeRunnerIfPaused();
     }
 
