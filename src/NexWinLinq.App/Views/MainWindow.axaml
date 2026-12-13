@@ -124,10 +124,14 @@
                     <Button Classes="ghost" Content="⏹ Stop" Command="{Binding StopAnimationCommand}" IsEnabled="{Binding AnimationPlaying}" />
                     <Button Classes="ghost" Content="⇄ Mirror" Command="{Binding MirrorAnimationCommand}" IsEnabled="{Binding AnimationLoaded}" />
                   </StackPanel>
-                  <CheckBox Content="Play on panel (not just preview)" IsChecked="{Binding PlayAnimationOnDevice}"
-                            Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" VerticalAlignment="Center">
+                    <CheckBox Content="Play on panel (not just preview)" IsChecked="{Binding PlayAnimationOnDevice}"
+                              Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="Render fps" Classes="lbl" Margin="8,0,0,0" />
+                    <ComboBox ItemsSource="{Binding AnimationFpsOptions}" SelectedItem="{Binding AnimationFps, Mode=TwoWay}" Width="70" />
+                  </StackPanel>
                   <TextBlock Text="{Binding AnimationInfo}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap" />
-                  <TextBlock Text="⚠ Per-frame host streaming. The panel commits each frame slowly (~a few fps) and this may increase wear, so it is capped on the device — the preview plays at full speed. If the panel shows it reversed, press Mirror."
+                  <TextBlock Text="⚠ Per-frame host streaming. The panel commits each full image with a settle gap, so high rates make it freeze on one frame — keep Render fps low (1–2 is reliable). This path may also increase wear. If the panel shows it reversed, press Mirror."
                              Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
               </Border>

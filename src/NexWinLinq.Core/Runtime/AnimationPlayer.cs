@@ -4,12 +4,12 @@ using NexWinLinq.Core.Rendering.Animation;
 namespace NexWinLinq.Core.Runtime;
 
 /// <summary>
-/// Plays a <see cref="FrameAnimation"/>: raises <see cref="FrameReady"/> for every
-/// frame (for preview) and, when playing to the device, submits each frame to the
-/// <see cref="DeviceWorker"/>. The worker keeps only the latest pending frame, so
-/// if the panel cannot commit fast enough the animation simply drops intermediate
-/// frames on the device (preview stays smooth) rather than backing up — this is
-/// the deliberate cap on the experimental host-pushed path.
+/// Plays a <see cref="FrameAnimation"/> on a timer: each tick advances one frame,
+/// raises <see cref="FrameReady"/> (for preview) and, when playing to the device,
+/// submits it to the <see cref="DeviceWorker"/>. The tick interval IS the cadence —
+/// when driving the panel it is <see cref="DeviceIntervalMs"/> (the device-safe
+/// rate, since the Matrix900 must settle between full-image commits); preview-only
+/// playback runs at the animation's own frame rate.
 ///
 /// The caller is responsible for pausing the <see cref="SceneRunner"/> while an
 /// animation plays to the device, so the two do not both drive the panel.
@@ -25,6 +25,15 @@ public sealed class AnimationPlayer : IDisposable
     private int _index;
     private bool _disposed;
 
+    /// <summary>
+    /// Time between frames when playing to the device. The Matrix900 commits a
+    /// full image with a set-image handshake and must settle before the next
+    /// commit; pushing back-to-back freezes it on the first frame (the same
+    /// too-fast failure as the host rainbow). ~1000 ms (1 fps) is well within the
+    /// reliable range verified on hardware; every frame is shown in order.
+    /// </summary>
+    public int DeviceIntervalMs { get; set; } = 1000;
+
     public AnimationPlayer(DeviceWorker worker)
     {
         _worker = worker;
@@ -39,15 +48,19 @@ public sealed class AnimationPlayer : IDisposable
     public void Play(FrameAnimation animation, bool toDevice)
     {
         if (animation.Count == 0) return;
+        int interval;
         lock (_gate)
         {
             _animation = animation;
             _toDevice = toDevice;
             _index = 0;
             IsPlaying = true;
+            // When driving the panel, step at the device-safe cadence (every frame
+            // in order). Preview-only playback runs at the animation's own speed.
+            interval = toDevice ? Math.Max(1, DeviceIntervalMs) : animation.FrameIntervalMs;
         }
         Tick(advance: false);                      // show the first frame at once
-        _timer.Change(animation.FrameIntervalMs, animation.FrameIntervalMs);
+        _timer.Change(interval, interval);
     }
 
     public void Stop()
@@ -74,6 +87,8 @@ public sealed class AnimationPlayer : IDisposable
             toDevice = _toDevice;
         }
 
+        // The timer interval is the cadence, so every tick shows one frame; when
+        // driving the panel that cadence is the device-safe interval (see Play).
         var frame = animation.DeviceFrames[index];
         try { FrameReady?.Invoke(frame); } catch { /* observers must not break playback */ }
         if (toDevice)
