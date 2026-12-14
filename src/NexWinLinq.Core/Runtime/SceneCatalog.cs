@@ -98,6 +98,22 @@ public static class SceneCatalog
         return entries;
     }
 
+    /// <summary>Built-in choices plus the person's library ("我的畫面"), placed just before 全黑.</summary>
+    public static IReadOnlyList<SceneEntry> AllEntries(SceneLibrary? library, string? animationsFolder = null)
+    {
+        var entries = BuiltInEntries(animationsFolder).ToList();
+        if (library is null) return entries;
+        int blank = entries.FindIndex(e => e.Kind == SceneKind.Blank);
+        entries.InsertRange(blank < 0 ? entries.Count : blank, library.Entries());
+        return entries;
+    }
+
+    /// <summary>The entry a selection refers to: the exact file first, then a file of the same name.</summary>
+    public static SceneEntry? Find(IReadOnlyList<SceneEntry> entries, SceneSelection selection)
+        => entries.FirstOrDefault(e => e.Kind == selection.Kind && e.Path is not null
+                && string.Equals(e.Path, selection.Path, StringComparison.OrdinalIgnoreCase))
+           ?? entries.FirstOrDefault(e => Matches(e, selection));
+
     /// <summary>A friendly name for an animation file.</summary>
     public static string AnimationTitle(string file)
     {

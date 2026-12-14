@@ -53,7 +53,7 @@ public static class BackgroundHost
             _mutex = mutex;
             _settings = AppSettingsStore.Load();
             _session = SessionStore.TryLoad();
-            _entries = SceneCatalog.BuiltInEntries();
+            _entries = SceneCatalog.AllEntries(new SceneLibrary());   // built-ins + 我的畫面
             if (_session is { Mode: SessionMode.Profile, Label: SessionState.CustomDesignLabel, Profile: { } custom })
                 _customProfile = custom;
         }
@@ -255,8 +255,9 @@ public static class BackgroundHost
             if (_player is not null)
                 items.Add(new(CmdTogglePause, _player.IsPaused ? "繼續播放動畫" : "暫停動畫"));
 
+            var current = _customProfile is null ? SceneCatalog.Find(_entries, _settings.Scene) : null;
             var choices = _entries.Select((e, i) => new TrayMenuItem(CmdSwitchBase + i, e.Title,
-                Checked: _customProfile is null && SceneCatalog.Matches(e, _settings.Scene))).ToList();
+                Checked: ReferenceEquals(e, current))).ToList();
             items.Add(new TrayMenuItem(0, "換成其他畫面", Children: choices));
 
             items.Add(TrayMenuItem.Separator);
@@ -267,7 +268,7 @@ public static class BackgroundHost
         private string CurrentTitle()
         {
             if (_customProfile is not null) return SessionState.CustomDesignLabel;
-            return _entries.FirstOrDefault(e => SceneCatalog.Matches(e, _settings.Scene))?.Title ?? "畫面";
+            return SceneCatalog.Find(_entries, _settings.Scene)?.Title ?? "畫面";
         }
 
         private string StatusLine()
