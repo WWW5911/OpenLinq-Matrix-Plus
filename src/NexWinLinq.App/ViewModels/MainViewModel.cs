@@ -29,6 +29,12 @@ public partial class MainViewModel : ObservableObject
     private FrameAnimation? _animation;
     private bool _runnerPausedForAnimation;
 
+    // What a background handoff needs to reproduce the panel exactly.
+    private string? _animationPath;          // file the current animation came from
+    private bool _animationMirrored;         // whether Mirror was applied to it
+    private int? _lastAppliedBrightness;     // only re-sent if the user actually set one
+    private string _sceneLabel = "Clock";    // the scene underneath any animation
+
     /// <summary>Set by the View: prompt for a file to open, returning its path or null if cancelled.</summary>
     public Func<Task<string?>>? RequestOpenPath { get; set; }
 
@@ -49,7 +55,7 @@ public partial class MainViewModel : ObservableObject
 
         _animPlayer = new AnimationPlayer(_worker);
         _animPlayer.FrameReady += OnAnimationFrame;
-        _animPlayer.DeviceIntervalMs = Math.Max(1, (int)Math.Round(1000.0 / (double)Math.Max(0.1m, AnimationFps)));
+        _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps((double)AnimationFps);
 
         _sceneFactory = () => ScenePresets.Clock(color: FgColorHex);
         ReapplyScene();
@@ -64,7 +70,7 @@ public partial class MainViewModel : ObservableObject
     {
         EnsureAnimationStopped();
         _sceneFactory = () => profile;
-        SceneName = "Editor";
+        SceneName = _sceneLabel = "Editor";
         _suppressReapply = true;
         RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
         _suppressReapply = false;
@@ -120,10 +126,9 @@ public partial class MainViewModel : ObservableObject
     partial void OnAnimationFpsChanged(decimal value)
     {
         double fps = (double)Math.Clamp(value, MinAnimationFps, MaxAnimationFps);
-        // fps 0 means "hold" — use a very long interval rather than dividing by zero.
-        _animPlayer.DeviceIntervalMs = fps > 0 ? Math.Max(1, (int)Math.Round(1000.0 / fps)) : 60_000;
+        _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps);   // 0 fps holds
         if (AnimationPlaying && _animation is not null)
-            _animPlayer.Play(_animation, PlayAnimationOnDevice);   // restart at the new rate
+            _animPlayer.Play(_animation, PlayAnimationOnDevice, _animPlayer.CurrentIndex);   // new rate, same frame
     }
 
     partial void OnRainbowEnabledChanged(bool value)
@@ -135,7 +140,11 @@ public partial class MainViewModel : ObservableObject
     // ---- commands ---------------------------------------------------------
 
     [RelayCommand]
-    private void ApplyBrightness() => TryRun(() => _worker.SetBrightness(SelectedBrightness));
+    private void ApplyBrightness() => TryRun(() =>
+    {
+        _worker.SetBrightness(SelectedBrightness);
+        _lastAppliedBrightness = SelectedBrightness;
+    });
 
     [RelayCommand]
     private void ShowClock() => SetScene("Clock", () => ScenePresets.Clock(color: FgColorHex));
@@ -202,6 +211,8 @@ public partial class MainViewModel : ObservableObject
             AnimationPlaying = false;
             AnimationPaused = false;
             _animation = animation;
+            _animationPath = path;
+            _animationMirrored = false;
             AnimationLoaded = true;
             AnimationInfo = $"{Path.GetFileName(path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
             // Hold the scene loop and show the first frame; nothing is pushed to
@@ -258,6 +269,7 @@ public partial class MainViewModel : ObservableObject
         AnimationPlaying = false;
         AnimationPaused = false;
         _animation = _animation.MirroredHorizontally();
+        _animationMirrored = !_animationMirrored;
         UpdatePreview(_animation.DeviceFrames[0]);
         if (wasPlaying) PlayAnimation();
     }
@@ -265,7 +277,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnPlayAnimationOnDeviceChanged(bool value)
     {
         if (AnimationPlaying && _animation is not null)
-            _animPlayer.Play(_animation, value);   // restart with the new target
+            _animPlayer.Play(_animation, value, _animPlayer.CurrentIndex);   // new target, same frame
     }
 
     /// <summary>Stop any animation and hand the panel back to the scene loop. Called by every scene change.</summary>
@@ -305,15 +317,11 @@ public partial class MainViewModel : ObservableObject
     {
         EnsureAnimationStopped();
         _sceneFactory = () => profile;
-        SceneName = label.Length == 0 ? "Imported" : label;
+        SceneName = _sceneLabel = label.Length == 0 ? "Imported" : label;
         _suppressReapply = true;
         RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
         _suppressReapply = false;
-        if (profile.Brightness is int pct)
-        {
-            try { _worker.SetBrightness(pct); } catch { /* device may be absent */ }
-            SelectedBrightness = NearestBrightnessOption(pct);
-        }
+        if (profile.Brightness is int pct) ApplyBrightnessValue(pct);
         // Apply the imported profile verbatim (not via ReapplyScene) so its effect
         // and per-widget settings survive exactly as authored.
         _runner.SetProfile(profile);
@@ -324,6 +332,72 @@ public partial class MainViewModel : ObservableObject
         var profile = _runner.Profile ?? _sceneFactory();
         if (profile.Brightness is null) profile = profile with { Brightness = SelectedBrightness };
         return profile;
+    }
+
+    // ---- background handoff ----------------------------------------------
+
+    /// <summary>Capture what the panel is showing so the background runner can carry on from it.</summary>
+    public SessionState CaptureSession()
+    {
+        var scene = _runner.Profile ?? _sceneFactory();
+        bool animating = _animation is not null && _animationPath is not null
+            && (AnimationPlaying || AnimationPaused) && PlayAnimationOnDevice;
+        return new SessionState
+        {
+            Mode = animating ? SessionMode.Animation : SessionMode.Profile,
+            Label = _sceneLabel,
+            Brightness = _lastAppliedBrightness,
+            Profile = scene,
+            Animation = animating
+                ? new AnimationSession
+                {
+                    Path = _animationPath!,
+                    Fps = (double)AnimationFps,
+                    Mirror = _animationMirrored,
+                    Paused = AnimationPaused,
+                    FrameIndex = _animPlayer.CurrentIndex,
+                }
+                : null,
+        };
+    }
+
+    /// <summary>Continue from a session saved by the background runner (same scene, same frame).</summary>
+    public void RestoreSession(SessionState session)
+    {
+        if (session.Brightness is int b) ApplyBrightnessValue(b);
+        if (session.Profile is not null)
+        {
+            try { ApplyImportedProfile(session.Profile, session.Label ?? "Restored"); }
+            catch (Exception ex) { ErrorText = $"Could not restore the scene: {ex.Message}"; }
+        }
+
+        if (session.Mode != SessionMode.Animation || session.Animation is not { } a) return;
+        try
+        {
+            var animation = FrameAnimationLoader.Load(File.ReadAllText(a.Path));
+            if (a.Mirror) animation = animation.MirroredHorizontally();
+            _animation = animation;
+            _animationPath = a.Path;
+            _animationMirrored = a.Mirror;
+            AnimationLoaded = true;
+            AnimationInfo = $"{Path.GetFileName(a.Path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
+            AnimationFps = Math.Clamp((decimal)a.Fps, MinAnimationFps, MaxAnimationFps);
+            PlayAnimationOnDevice = true;
+
+            PauseRunnerForAnimation();
+            _animPlayer.Play(animation, toDevice: true, startIndex: a.FrameIndex);
+            AnimationPlaying = true;
+            SceneName = "Animation (playing)";
+            if (a.Paused) PauseAnimation();
+        }
+        catch (Exception ex) { ErrorText = $"Could not restore the animation: {ex.Message}"; }
+    }
+
+    private void ApplyBrightnessValue(int pct)
+    {
+        try { _worker.SetBrightness(pct); _lastAppliedBrightness = pct; }
+        catch { /* invalid value or device absent */ }
+        SelectedBrightness = NearestBrightnessOption(pct);
     }
 
     private int NearestBrightnessOption(int pct)
@@ -345,7 +419,7 @@ public partial class MainViewModel : ObservableObject
     private void SetScene(string name, Func<ProfileConfigV2> factory)
     {
         EnsureAnimationStopped();
-        SceneName = name;
+        SceneName = _sceneLabel = name;
         _sceneFactory = factory;
         ReapplyScene();
     }
