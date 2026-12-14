@@ -121,6 +121,32 @@ public class SceneCatalogTests
     }
 
     [Fact]
+    public void Metrics_FollowThePhysicalStrips_FirstChosenOnTheBigStrip()
+    {
+        var profile = SceneCatalog.Metrics(new MetricsChoice { Metrics = new[] { MetricKind.CpuLoad, MetricKind.GpuTemp } });
+        var first = profile.Regions[0];
+        var second = profile.Regions[1];
+
+        // In device columns: first block 0..59 (60-column strip), second 60..89 (30-column strip).
+        Assert.Equal(0, Matrix900.MatrixWidth - first.X - first.Width);
+        Assert.Equal(Matrix900.FirstSegmentColumns, first.Width);
+        Assert.Equal(Matrix900.FirstSegmentColumns, Matrix900.MatrixWidth - second.X - second.Width);
+        Assert.Equal(MetricKind.CpuLoad, Assert.IsType<SystemMetricSettings>(first.Widget.Settings).Metric);
+
+        // And the rendered device frame really has the CPU reading in the 60-column strip.
+        var frame = Render(profile);
+        bool LitIn(int from, int to)
+        {
+            for (int y = 0; y < Matrix900.MatrixHeight; y++)
+                for (int x = from; x < to; x++)
+                    if (frame[(y * Matrix900.MatrixWidth + x) * 3] != 0) return true;
+            return false;
+        }
+        Assert.True(LitIn(0, 60));
+        Assert.True(LitIn(60, 90));
+    }
+
+    [Fact]
     public void Rainbow_SetsTheEffect()
         => Assert.IsType<ForegroundRainbowEffect>(SceneCatalog.Clock(new ClockChoice { Rainbow = true }).Effect);
 

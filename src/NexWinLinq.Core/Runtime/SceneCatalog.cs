@@ -127,18 +127,27 @@ public static class SceneCatalog
         return Full("text", widget, c.Rainbow);
     }
 
-    /// <summary>One metric fills the panel; two share it half and half.</summary>
+    /// <summary>
+    /// One metric fills the panel. Two follow the physical strips — the first chosen
+    /// on the 60-column strip, the second on the 30-column strip — so neither reading
+    /// is split by the gap between them.
+    /// </summary>
     public static ProfileConfigV2 Metrics(MetricsChoice c)
     {
         var kinds = c.Metrics.Distinct().Take(MaxMetrics).ToArray();
         if (kinds.Length == 0) kinds = new[] { MetricKind.CpuLoad };
-        int width = Matrix900.MatrixWidth / kinds.Length;
+
+        (int DeviceX, int Width)[] slots = kinds.Length == 1
+            ? new[] { (0, Matrix900.MatrixWidth) }
+            : new[] { (0, Matrix900.FirstSegmentColumns),
+                      (Matrix900.FirstSegmentColumns, Matrix900.MatrixWidth - Matrix900.FirstSegmentColumns) };
+
         var regions = kinds.Select((kind, i) => new RegionConfig
         {
             Id = $"metric{i + 1}",
-            X = i * width,
+            X = Matrix900.LogicalXForDevice(slots[i].DeviceX, slots[i].Width),
             Y = 0,
-            Width = i == kinds.Length - 1 ? Matrix900.MatrixWidth - i * width : width,
+            Width = slots[i].Width,
             Height = Matrix900.MatrixHeight,
             Widget = new WidgetConfig(new SystemMetricSettings
             {

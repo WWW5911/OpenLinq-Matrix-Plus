@@ -79,6 +79,9 @@ public sealed class SceneRunner : IDisposable
     {
         lock (_lock) _paused = true;
         _timer.Change(Timeout.Infinite, Timeout.Infinite);
+        // Wait out a tick that was already rendering, so no stale scene frame can
+        // reach the device (or the preview) after this returns.
+        lock (_renderLock) { }
     }
 
     /// <summary>Resume the scene render loop and immediately restore the current scene.</summary>
@@ -117,8 +120,10 @@ public sealed class SceneRunner : IDisposable
         try
         {
             ProfileConfigV2? profile;
-            lock (_lock) profile = _profile;
+            bool paused;
+            lock (_lock) { profile = _profile; paused = _paused; }
             if (profile is null) return;
+            if (paused && !force) return;      // a timer tick that raced Pause()
 
             double animationTime = _animationClock.Elapsed.TotalSeconds;
             var metrics = _metrics.Sample();
