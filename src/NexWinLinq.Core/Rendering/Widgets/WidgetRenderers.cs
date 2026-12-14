@@ -136,7 +136,8 @@ public static class WidgetRenderers
         };
     }
 
-    private static string[] DateCandidates(DateFormat format, WeekdayLanguage language) => format switch
+    /// <summary>The widest strings a date format can produce (used to pick a font that always fits).</summary>
+    public static string[] DateCandidates(DateFormat format, WeekdayLanguage language) => format switch
     {
         DateFormat.DayMonthFullYear => new[] { "88.88.8888" },
         DateFormat.DayMonthShortYear => new[] { "88.88.88" },

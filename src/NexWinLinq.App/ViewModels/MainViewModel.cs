@@ -132,8 +132,11 @@ public partial class MainViewModel : ObservableObject
     /// <summary>The kind the adjust panel is showing; null for a design from the designer.</summary>
     [ObservableProperty] private SceneKind? _selectedKind;
 
-    /// <summary>Raised when the person wants to design their own scene (the View opens the designer).</summary>
-    public event Action? DesignerRequested;
+    /// <summary>
+    /// Raised when the person wants the 設計工作室 (the View opens it). The argument is
+    /// true for a brand-new design, false to edit what is selected.
+    /// </summary>
+    public event Action<bool>? DesignerRequested;
 
     /// <summary>Raised when the app must exit without asking (e.g. it relaunched itself elevated).</summary>
     public event Action? ExitRequested;
@@ -166,7 +169,7 @@ public partial class MainViewModel : ObservableObject
     private void SelectCard(SceneCardViewModel? card)
     {
         if (card is null) return;
-        if (card.IsAddCard) { DesignerRequested?.Invoke(); return; }
+        if (card.IsAddCard) { DesignerRequested?.Invoke(true); return; }
 
         Notice = null;
         ConfirmingDelete = false;
@@ -796,10 +799,58 @@ public partial class MainViewModel : ObservableObject
     // ---- designer -------------------------------------------------------------------
 
     [RelayCommand]
-    private void OpenDesigner() => DesignerRequested?.Invoke();
+    private void OpenDesigner() => DesignerRequested?.Invoke(false);
 
-    /// <summary>A designer view-model wired to this panel (opened by the View in its own window).</summary>
-    public EditorViewModel CreateDesigner() => new(ApplyDesign, () => _customProfile ?? _runner.Profile ?? ScenePresets.Clock());
+    /// <summary>
+    /// A 設計工作室 wired to this panel: "放到燈條上試試" shows the design as a custom
+    /// scene, "儲存到我的畫面" saves it into the library and selects its card.
+    /// </summary>
+    public StudioViewModel CreateStudio(bool fresh)
+    {
+        ProfileConfigV2? initial = null;
+        string name = "我的設計";
+        string? path = null;
+        if (!fresh)
+        {
+            if (_customProfile is not null)
+            {
+                initial = _customProfile;
+            }
+            else if (SelectedCard is { Kind: SceneKind.Design, IsLibraryItem: true, Path: { } p } card)
+            {
+                initial = SceneCatalog.Build(_selection with { Kind = SceneKind.Design, Path = p });
+                name = card.Title;
+                path = p;
+            }
+        }
+        return new StudioViewModel(initial, name, path, _settings.WeekdayLanguage, ApplyDesign, SaveDesignToLibrary);
+    }
+
+    /// <summary>Save (or update) a design in 我的畫面, then show its card. Returns the saved file, or null.</summary>
+    private string? SaveDesignToLibrary(string name, ProfileConfigV2 profile, string? replacing)
+    {
+        try
+        {
+            if (replacing is not null && File.Exists(replacing)
+                && SceneLibrary.DisplayName(replacing) != name.Trim())
+            {
+                // Renamed in the studio: rename the file first, then overwrite it.
+                replacing = _library.Rename(new SceneEntry(SceneKind.Design, "", "", replacing), name).Path;
+            }
+            var entry = _library.SaveDesign(name, profile, replacing);
+            _customProfile = null;
+            SelectedCard = null;
+            RebuildCards();
+            if (Cards.FirstOrDefault(c => c.Path == entry.Path) is { } card) SelectCard(card);
+            Notice = $"已儲存到「我的畫面」：{entry.Title}";
+            return entry.Path;
+        }
+        catch (Exception ex)
+        {
+            LastError = ex.ToString();
+            return null;
+        }
+    }
 
     private void ApplyDesign(ProfileConfigV2 profile)
     {

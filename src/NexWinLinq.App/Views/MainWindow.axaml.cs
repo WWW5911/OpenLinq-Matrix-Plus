@@ -14,7 +14,7 @@ public partial class MainWindow : Window
 {
     private static readonly FilePickerFileType NexWinLinqFile = new("NexWinLinq 畫面或動畫") { Patterns = new[] { "*.json" } };
 
-    private EditorWindow? _designer;
+    private StudioWindow? _studio;
 
     public MainWindow()
     {
@@ -22,24 +22,24 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel vm) return;
-            vm.DesignerRequested += () => OpenDesigner(vm);
+            vm.DesignerRequested += fresh => OpenStudio(vm, fresh);
             vm.SettingsRequested += () => OpenSettings(vm);
             vm.RequestOpenPath = OpenFileAsync;
             vm.RequestSavePath = SaveFileAsync;
         };
     }
 
-    /// <summary>One designer window at a time; a second request brings it to the front.</summary>
-    private void OpenDesigner(MainViewModel vm)
+    /// <summary>One studio window at a time; a second request brings it to the front.</summary>
+    private void OpenStudio(MainViewModel vm, bool fresh)
     {
-        if (_designer is { IsVisible: true })
+        if (_studio is { IsVisible: true })
         {
-            _designer.Activate();
+            _studio.Activate();
             return;
         }
-        _designer = new EditorWindow(vm.CreateDesigner());
-        _designer.Closed += (_, _) => _designer = null;
-        _designer.Show(this);
+        _studio = new StudioWindow(vm.CreateStudio(fresh));
+        _studio.Closed += (_, _) => _studio = null;
+        _studio.Show(this);
     }
 
     private void OpenSettings(MainViewModel vm)

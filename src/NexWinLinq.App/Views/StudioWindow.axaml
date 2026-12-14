@@ -1,0 +1,334 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NexWinLinq.App.ViewModels"
+        x:Class="NexWinLinq.App.Views.StudioWindow"
+        x:DataType="vm:StudioViewModel"
+        Width="1100" Height="880" MinWidth="1000" MinHeight="640"
+        WindowStartupLocation="CenterOwner"
+        Title="設計工作室"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SakuraCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="16" />
+    </Style>
+    <Style Selector="Border.warn">
+      <Setter Property="Background" Value="#3B2A12" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+    <Style Selector="Border.warn TextBlock">
+      <Setter Property="Foreground" Value="#FBE7B5" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- block outlines on the strip -->
+    <Style Selector="Border.block">
+      <Setter Property="BorderBrush" Value="#99FFFFFF" />
+      <Setter Property="Background" Value="#14FFFFFF" />
+    </Style>
+    <Style Selector="Border.block.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraAccentBrush}" />
+      <Setter Property="Background" Value="#26F2A3C3" />
+    </Style>
+    <Style Selector="Border.block.problem">
+      <Setter Property="BorderBrush" Value="#FF6B6B" />
+      <Setter Property="Background" Value="#33FF6B6B" />
+    </Style>
+
+    <Style Selector="Button.swatch">
+      <Setter Property="Width" Value="30" />
+      <Setter Property="Height" Value="30" />
+      <Setter Property="CornerRadius" Value="15" />
+      <Setter Property="BorderBrush" Value="#4A3446" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="Margin" Value="0,0,8,8" />
+    </Style>
+    <Style Selector="Button.swatch.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+    <Style Selector="Button.swatch.selected /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}" />
+      <Setter Property="BorderThickness" Value="3" />
+    </Style>
+    <Style Selector="Button.palette">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Background" Value="#201320" />
+      <Setter Property="BorderBrush" Value="#3D2A3A" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="20,16,20,16">
+
+    <!-- top bar -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,12">
+      <Button Classes="ghost" Content="← 回主畫面" Click="OnBack" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
+        <TextBlock Text="設計工作室" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+        <TextBox Text="{Binding DesignName}" Watermark="幫這個設計取個名字" Width="200" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+        <Button Classes="ghost" Content="復原" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+        <Button Classes="ghost" Content="重做" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+        <Button Classes="ghost" Content="放到燈條上試試" Command="{Binding TryOnPanelCommand}"
+                BorderBrush="{DynamicResource SakuraAccentBrush}" Foreground="{DynamicResource SakuraAccentBrush}" />
+        <Button Classes="sakura" Content="儲存到我的畫面" Command="{Binding SaveCommand}" />
+      </StackPanel>
+    </Grid>
+
+    <!-- templates -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+      <TextBlock Text="從範本開始：" Classes="muted" VerticalAlignment="Center" />
+      <ItemsControl ItemsSource="{Binding Templates}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:StudioTemplate">
+            <Button Classes="ghost" CornerRadius="999" Content="{Binding Name}"
+                    Command="{Binding $parent[ItemsControl].((vm:StudioViewModel)DataContext).ApplyTemplateCommand}"
+                    CommandParameter="{Binding}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+
+    <!-- the strip -->
+    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,12">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="燈條" Classes="h2" />
+          <TextBlock Grid.Column="1" Classes="muted" Text="拖曳區塊移動，拉左右邊緣調整寬度。區塊不會重疊，碰到旁邊的會停住。" />
+        </Grid>
+        <Panel Name="StripCanvas" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="{Binding StripGap}">
+            <Border Background="Black" Width="{Binding FirstStripWidth}" Height="{Binding CanvasHeight}" CornerRadius="4" ClipToBounds="True">
+              <Image Source="{Binding PreviewLeft}" Stretch="Fill" RenderOptions.BitmapInterpolationMode="None" />
+            </Border>
+            <Border Background="Black" Width="{Binding SecondStripWidth}" Height="{Binding CanvasHeight}" CornerRadius="4" ClipToBounds="True">
+              <Image Source="{Binding PreviewRight}" Stretch="Fill" RenderOptions.BitmapInterpolationMode="None" />
+            </Border>
+          </StackPanel>
+
+          <ItemsControl Name="BlockLayer" ItemsSource="{Binding Blocks}" x:CompileBindings="False"
+                        PointerPressed="OnBlockPressed" PointerMoved="OnBlockMoved" PointerReleased="OnBlockReleased">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.Styles>
+              <Style Selector="ContentPresenter">
+                <Setter Property="Canvas.Left" Value="{Binding PxLeft}" />
+                <Setter Property="Canvas.Top" Value="{Binding PxTop}" />
+              </Style>
+            </ItemsControl.Styles>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Width="{Binding PxWidth}" Height="{Binding PxHeight}" Background="#03FFFFFF" Tag="move" Cursor="SizeAll">
+                  <Border Classes="block" Classes.selected="{Binding IsSelected}" Classes.problem="{Binding HasProblem}"
+                          BorderThickness="2" CornerRadius="4" IsHitTestVisible="False" />
+                  <Border Background="#CC201320" CornerRadius="3" Padding="5,0" Margin="4,3,0,0"
+                          HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False">
+                    <TextBlock Text="{Binding KindName}" FontSize="11" Foreground="#F3E6ED" />
+                  </Border>
+                  <Border Tag="left" Width="8" HorizontalAlignment="Left" CornerRadius="4,0,0,4"
+                          Background="#88F2A3C3" Cursor="SizeWestEast" IsVisible="{Binding IsSelected}" />
+                  <Border Tag="right" Width="8" HorizontalAlignment="Right" CornerRadius="0,4,4,0"
+                          Background="#88F2A3C3" Cursor="SizeWestEast" IsVisible="{Binding IsSelected}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Panel>
+        <Grid ColumnDefinitions="2*,*" Width="{Binding CanvasWidth}" HorizontalAlignment="Center">
+          <TextBlock Text="60 格的燈條" Classes="muted" HorizontalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="30 格的燈條" Classes="muted" HorizontalAlignment="Center" />
+        </Grid>
+
+        <Border Classes="warn" IsVisible="{Binding ConfirmingClose}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="這個設計還沒儲存。要先儲存嗎？" FontWeight="Bold" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="sakura" Content="儲存到我的畫面並離開" Command="{Binding SaveAndCloseCommand}" />
+              <Button Classes="ghost" Content="不儲存，直接離開" Command="{Binding DiscardAndCloseCommand}" />
+              <Button Classes="ghost" Content="繼續編輯" Command="{Binding KeepEditingCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Classes="warn" IsVisible="{Binding NotOnPanel}">
+          <TextBlock Text="這裡的變化還沒放上燈條。按「放到燈條上試試」先看看，滿意再「儲存到我的畫面」。" />
+        </Border>
+        <Border Background="#1F3A2A" CornerRadius="10" Padding="12,8"
+                IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding Message}" Foreground="#BFF0CD" FontSize="13" TextWrapping="Wrap" />
+        </Border>
+        <Border Background="#4A1F26" CornerRadius="10" Padding="12,8"
+                IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding Error}" Foreground="#FFC9D0" FontSize="13" TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+    </Border>
+
+    <!-- palette (left) and the selected block (right) -->
+    <Grid ColumnDefinitions="250,*">
+      <Border Classes="card" Margin="0,0,12,0" VerticalAlignment="Top">
+        <StackPanel Spacing="6">
+          <TextBlock Text="元件" Classes="h2" />
+          <TextBlock Text="點一下就會加到燈條上，再拖曳調整位置和寬度。" Classes="muted" Margin="0,0,0,6" />
+          <ItemsControl ItemsSource="{Binding Palette}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PaletteItem">
+                <Button Classes="palette"
+                        Command="{Binding $parent[ItemsControl].((vm:StudioViewModel)DataContext).AddBlockCommand}"
+                        CommandParameter="{Binding}">
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding Sample}" Width="50" FontFamily="Consolas,monospace" Foreground="{DynamicResource SakuraAccentBrush}" />
+                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer Grid.Column="1">
+        <Border Classes="card">
+          <Panel>
+            <TextBlock IsVisible="{Binding !HasSelection}" Classes="muted"
+                       Text="點一下燈條上的區塊來調整它，或從左邊加一個新的。" />
+
+            <StackPanel IsVisible="{Binding HasSelection}" Spacing="14">
+              <TextBlock Text="{Binding Selected.KindName, StringFormat='選取的區塊：{0}'}" Classes="h2" />
+              <Border Classes="warn" IsVisible="{Binding Selected.CrossesGap}">
+                <TextBlock Text="這個區塊跨過兩條燈條中間的縫隙，內容會被切開。可以把它拖到同一條燈條裡。" />
+              </Border>
+
+              <!-- text / marquee -->
+              <StackPanel IsVisible="{Binding Selected.HasText}" Spacing="8">
+                <TextBlock Text="文字" Classes="label" />
+                <TextBox Text="{Binding Selected.Text}" Watermark="例如 HELLO" />
+                <Border Classes="warn" IsVisible="{Binding Selected.TextUnsupportedHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                  <TextBlock Text="{Binding Selected.TextUnsupportedHint}" />
+                </Border>
+                <TextBlock IsVisible="{Binding Selected.TextLowercaseHint}" Text="小寫已自動改成大寫（燈條沒有小寫字型）。" Classes="muted" />
+                <Border Classes="warn" IsVisible="{Binding Selected.TextTooLong}">
+                  <TextBlock Text="文字太長，這個區塊放不下。可以把區塊拉寬，或改用跑馬燈。" />
+                </Border>
+              </StackPanel>
+              <StackPanel IsVisible="{Binding Selected.IsMarquee}" Spacing="4">
+                <TextBlock Text="捲動速度" Classes="label" />
+                <Slider Minimum="3" Maximum="30" Value="{Binding Selected.Speed}" />
+              </StackPanel>
+
+              <!-- alignment (text, icon) -->
+              <StackPanel IsVisible="{Binding Selected.HasAlignment}" Spacing="6">
+                <TextBlock Text="位置" Classes="label" />
+                <StackPanel Orientation="Horizontal" Spacing="18">
+                  <RadioButton GroupName="studioAlign" Content="靠左" IsChecked="{Binding Selected.AlignLeft}" />
+                  <RadioButton GroupName="studioAlign" Content="置中" IsChecked="{Binding Selected.AlignCenter}" />
+                  <RadioButton GroupName="studioAlign" Content="靠右" IsChecked="{Binding Selected.AlignRight}" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- clock -->
+              <StackPanel IsVisible="{Binding Selected.IsClock}" Spacing="8">
+                <TextBlock Text="時間格式" Classes="label" />
+                <StackPanel Orientation="Horizontal" Spacing="18">
+                  <RadioButton GroupName="studioHour" Content="24 小時" IsChecked="{Binding Selected.Hour24}" />
+                  <RadioButton GroupName="studioHour" Content="12 小時" IsChecked="{Binding Selected.Hour12}" />
+                </StackPanel>
+                <ToggleSwitch IsChecked="{Binding Selected.ShowSeconds}" Content="顯示秒數" OnContent="開" OffContent="關" />
+              </StackPanel>
+
+              <!-- date -->
+              <StackPanel IsVisible="{Binding Selected.IsDate}" Spacing="6">
+                <TextBlock Text="日期格式" Classes="label" />
+                <RadioButton GroupName="studioDate" Content="日.月.年（14.12.2026）" IsChecked="{Binding Selected.DateFull}" />
+                <RadioButton GroupName="studioDate" Content="日.月.年 短（14.12.26）" IsChecked="{Binding Selected.DateShort}" />
+                <RadioButton GroupName="studioDate" Content="日.月（14.12.）" IsChecked="{Binding Selected.DateDayMonth}" />
+                <RadioButton GroupName="studioDate" Content="星期 日.月（MON 14.12.）" IsChecked="{Binding Selected.DateWeekday}" />
+              </StackPanel>
+
+              <!-- metric / bar -->
+              <StackPanel IsVisible="{Binding Selected.IsMetric}" Spacing="6">
+                <TextBlock Text="顯示什麼" Classes="label" />
+                <ComboBox ItemsSource="{Binding Selected.Metrics}" SelectedItem="{Binding Selected.MetricOption}" MinWidth="200" />
+              </StackPanel>
+
+              <!-- icon -->
+              <StackPanel IsVisible="{Binding Selected.IsIcon}" Spacing="6">
+                <TextBlock Text="圖示" Classes="label" />
+                <ComboBox ItemsSource="{Binding Selected.Icons}" SelectedItem="{Binding Selected.IconOption}" MinWidth="200" />
+              </StackPanel>
+
+              <!-- colour -->
+              <StackPanel Spacing="8">
+                <TextBlock Text="顏色" Classes="label" />
+                <ItemsControl ItemsSource="{Binding Swatches}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SwatchViewModel">
+                      <Button Classes="swatch" Classes.selected="{Binding IsSelected}" Background="{Binding Brush}"
+                              ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}"
+                              Command="{Binding $parent[ItemsControl].((vm:StudioViewModel)DataContext).PickSwatchCommand}"
+                              CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ColorPicker Color="{Binding Selected.ColorValue}" IsAlphaVisible="False" />
+                  <TextBlock Text="其他顏色" VerticalAlignment="Center" Classes="muted" />
+                </StackPanel>
+              </StackPanel>
+
+              <!-- precise position -->
+              <Expander Header="進階：精確位置" HorizontalAlignment="Stretch">
+                <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto" Margin="0,4">
+                  <TextBlock Text="從第幾格" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
+                  <NumericUpDown Grid.Column="1" Value="{Binding PreciseX}" Minimum="0" Maximum="86" Increment="1" FormatString="0" Margin="0,0,16,8" />
+                  <TextBlock Grid.Column="2" Text="寬（格）" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
+                  <NumericUpDown Grid.Column="3" Value="{Binding PreciseWidth}" Minimum="4" Maximum="90" Increment="1" FormatString="0" Margin="0,0,0,8" />
+                  <TextBlock Grid.Row="1" Text="從上面第幾格" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding PreciseY}" Minimum="0" Maximum="9" Increment="1" FormatString="0" Margin="0,0,16,0" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="高（格）" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <NumericUpDown Grid.Row="1" Grid.Column="3" Value="{Binding PreciseHeight}" Minimum="1" Maximum="10" Increment="1" FormatString="0" />
+                </Grid>
+              </Expander>
+
+              <Button Classes="ghost" Content="刪除這個區塊（可按「復原」找回）" Command="{Binding DeleteSelectedCommand}"
+                      Foreground="#FFB3BE" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Panel>
+        </Border>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</Window>

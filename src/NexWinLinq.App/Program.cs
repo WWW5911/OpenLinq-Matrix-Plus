@@ -107,6 +107,41 @@ internal static class Program
                 Console.Error.WriteLine($"[screenshot] {file}");
                 w.Close();
             }
+            // 設計工作室: fresh design, add a block onto a full strip, drag, squeeze a clock, undo.
+            var sv = vm.CreateStudio(fresh: true);
+            var studio = new StudioWindow(sv) { Width = 1100, Height = 880 };
+            studio.Show();
+            void Shot(string name)
+            {
+                for (int k = 0; k < 8; k++) { System.Threading.Thread.Sleep(60); Dispatcher.UIThread.RunJobs(); }
+                string file = System.IO.Path.Combine(folder, $"{++n:D2}-{name}.png");
+                studio.CaptureRenderedFrame()?.Save(file);
+                Console.Error.WriteLine($"[screenshot] {file}");
+                Console.Error.WriteLine("    blocks: " + string.Join("  ", sv.Blocks.Select(b =>
+                    $"{b.KindName}[{b.DeviceX}..{b.DeviceX + b.Width - 1}]{(b.HasProblem ? "!" : "")}")));
+                if (sv.Message is { } m) Console.Error.WriteLine($"    message: {m}");
+                if (sv.Error is { } er) Console.Error.WriteLine($"    error: {er}");
+            }
+            Shot("Studio-template");
+            sv.AddBlockCommand.Execute(sv.Palette.First(p => p.Kind == BlockKind.Text));
+            Shot("Studio-add-makes-room");
+            var date = sv.Blocks.First(b => b.Kind == BlockKind.Date);
+            sv.BeginDrag(date, DragMode.ResizeLeft, date.DeviceX);
+            sv.DragTo(date.DeviceX + 10);                      // shrink the date from the left
+            sv.EndDrag();
+            var clock = sv.Blocks.First(b => b.Kind == BlockKind.Clock);
+            sv.SelectBlockCommand.Execute(clock);
+            sv.PreciseWidth = 8;                               // far too narrow for 12:00
+            sv.TryOnPanelCommand.Execute(null);                // must refuse, pointing at the red block
+            Shot("Studio-too-narrow");
+            sv.UndoCommand.Execute(null);
+            Shot("Studio-undo");
+            sv.DesignName = "我的第一個設計";
+            sv.SaveCommand.Execute(null);
+            Console.Error.WriteLine($"    after save: unsaved={sv.HasUnsavedChanges} selected='{vm.SelectedCard?.Title}' " +
+                                    $"cards: {string.Join(", ", vm.Cards.Select(c => c.Title))}");
+            studio.Close();
+
             CaptureWindow(new SettingsWindow(new SettingsViewModel(vm.Settings, _ => { }, () => { }, vm.IsElevatedProcess)), "Settings");
             CaptureWindow(new CloseChoiceWindow(), "CloseDialog");
             window.Close();
@@ -173,13 +208,13 @@ internal static class Program
                 Dispatcher.UIThread.RunJobs();          // force layout + templating of both tabs
                 window.Close();
                 Dispatcher.UIThread.RunJobs();
-                // Open the designer too, so its window is exercised as well.
-                var designer = new EditorWindow(vm.CreateDesigner());
-                designer.Show();
+                // Open the studio too, so its window is exercised as well.
+                var studio = new StudioWindow(vm.CreateStudio(fresh: true));
+                studio.Show();
                 Dispatcher.UIThread.RunJobs();
-                designer.Close();
+                studio.Close();
                 Console.Error.WriteLine("[selftest] view tree built OK; "
-                    + $"{vm.Cards.Count} cards, selected '{vm.SelectedCard?.Title}', designer opened.");
+                    + $"{vm.Cards.Count} cards, selected '{vm.SelectedCard?.Title}', studio opened.");
             }
             finally
             {
