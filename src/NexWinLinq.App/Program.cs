@@ -28,7 +28,67 @@ internal static class Program
         if (args.Contains(BackgroundHost.Argument)) return RunBackground();
         if (args.Contains("--selftest")) return SelfTest();
         if (args.Contains("--export-icon")) return ExportIcon(args);
+        if (args.Contains("--screenshot")) return Screenshot(args);
         return RunGui(args);
+    }
+
+    /// <summary>
+    /// Development aid: render the real main window off-screen (headless Skia) once
+    /// per card and save each as a PNG, so the layout can be checked without a
+    /// window on anyone's screen. <c>--screenshot &lt;folder&gt;</c>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int Screenshot(string[] args)
+    {
+        int i = Array.IndexOf(args, "--screenshot");
+        string folder = i + 1 < args.Length ? args[i + 1] : "screenshots";
+        System.IO.Directory.CreateDirectory(folder);
+
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithInterFont()
+            .SetupWithoutStarting();
+
+        var vm = new MainViewModel(NullSystemMetricsProvider.Instance, sandbox: true);
+        try
+        {
+            var window = new MainWindow { DataContext = vm };
+            window.Show();
+            int n = 0;
+            foreach (var card in vm.Cards.Where(c => c.IsSceneCard).ToList())
+            {
+                vm.SelectCardCommand.Execute(card);
+                for (int k = 0; k < 6; k++) { System.Threading.Thread.Sleep(80); Dispatcher.UIThread.RunJobs(); }
+                string file = System.IO.Path.Combine(folder, $"{++n:D2}-{card.Kind}.png");
+                window.CaptureRenderedFrame()?.Save(file);
+                Console.Error.WriteLine($"[screenshot] {file}");
+                Console.Error.WriteLine($"    render: {vm.RenderInfo}");
+                if (vm.LastError is { } err) Console.Error.WriteLine($"    error:  {err.Split('\n')[0]}");
+            }
+
+            void Capture(string name)
+            {
+                for (int k = 0; k < 8; k++) { System.Threading.Thread.Sleep(80); Dispatcher.UIThread.RunJobs(); }
+                string file = System.IO.Path.Combine(folder, $"{++n:D2}-{name}.png");
+                window.CaptureRenderedFrame()?.Save(file);
+                Console.Error.WriteLine($"[screenshot] {file}");
+            }
+
+            // The text card's beginner hints: Chinese, lower case, and too long for the strip.
+            vm.SelectCardCommand.Execute(vm.Cards.First(c => c.Kind == Core.Runtime.SceneKind.Text));
+            vm.TextContent = "hello 你好 this sentence is too long";
+            Capture("Text-hints");
+            Console.Error.WriteLine($"    unsupported: {vm.TextUnsupportedHint}");
+            Console.Error.WriteLine($"    lowercase hint: {vm.TextLowercaseHint}   too long: {vm.TextTooLong}");
+
+            // No device in the sandbox: after a few seconds the not-found guidance appears.
+            System.Threading.Thread.Sleep(4500);
+            Capture("NotFound");
+            window.Close();
+        }
+        finally { vm.Shutdown(); }
+        return 0;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -83,14 +143,19 @@ internal static class Program
             MainViewModel? vm = null;
             try
             {
-                vm = new MainViewModel(NullSystemMetricsProvider.Instance);
+                vm = new MainViewModel(NullSystemMetricsProvider.Instance, sandbox: true);
                 var window = new MainWindow { DataContext = vm };
                 window.Show();
                 Dispatcher.UIThread.RunJobs();          // force layout + templating of both tabs
                 window.Close();
                 Dispatcher.UIThread.RunJobs();
+                // Open the designer too, so its window is exercised as well.
+                var designer = new EditorWindow(vm.CreateDesigner());
+                designer.Show();
+                Dispatcher.UIThread.RunJobs();
+                designer.Close();
                 Console.Error.WriteLine("[selftest] view tree built OK; "
-                    + $"editor seeded with {vm.Editor.Regions.Count} region(s).");
+                    + $"{vm.Cards.Count} cards, selected '{vm.SelectedCard?.Title}', designer opened.");
             }
             finally
             {

@@ -1,54 +1,31 @@
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using NexWinLinq.App.ViewModels;
 
 namespace NexWinLinq.App.Views;
 
 public partial class MainWindow : Window
 {
+    private EditorWindow? _designer;
+
     public MainWindow()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => WireDialogs();
-    }
-
-    private static readonly FilePickerFileType ProfileFileType = new("NexWinLinq profile")
-    {
-        Patterns = new[] { "*.json", "*.nexprofile.json" },
-    };
-
-    private void WireDialogs()
-    {
-        if (DataContext is not MainViewModel vm) return;
-        vm.RequestOpenPath = OpenProfileAsync;
-        vm.RequestSavePath = SaveProfileAsync;
-        vm.Editor.RequestOpenPath = OpenProfileAsync;
-        vm.Editor.RequestSavePath = SaveProfileAsync;
-    }
-
-    private async Task<string?> OpenProfileAsync()
-    {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        DataContextChanged += (_, _) =>
         {
-            Title = "Import profile",
-            AllowMultiple = false,
-            FileTypeFilter = new List<FilePickerFileType> { ProfileFileType, FilePickerFileTypes.All },
-        });
-        return files.FirstOrDefault()?.TryGetLocalPath();
+            if (DataContext is MainViewModel vm) vm.DesignerRequested += () => OpenDesigner(vm);
+        };
     }
 
-    private async Task<string?> SaveProfileAsync(string suggestedName)
+    /// <summary>One designer window at a time; a second request brings it to the front.</summary>
+    private void OpenDesigner(MainViewModel vm)
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        if (_designer is { IsVisible: true })
         {
-            Title = "Export profile",
-            SuggestedFileName = suggestedName,
-            DefaultExtension = "json",
-            FileTypeChoices = new List<FilePickerFileType> { ProfileFileType },
-        });
-        return file?.TryGetLocalPath();
+            _designer.Activate();
+            return;
+        }
+        _designer = new EditorWindow(vm.CreateDesigner());
+        _designer.Closed += (_, _) => _designer = null;
+        _designer.Show(this);
     }
 }

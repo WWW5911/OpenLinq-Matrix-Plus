@@ -1,294 +1,584 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
-using System.Threading.Tasks;
-using Avalonia;
+using System.Linq;
+using System.Security.Principal;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NexWinLinq.App.Imaging;
 using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
-using NexWinLinq.Core.Rendering;
 using NexWinLinq.Core.Rendering.Animation;
+using NexWinLinq.Core.Rendering.Fonts;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
 using NexWinLinq.Core.Runtime;
 
 namespace NexWinLinq.App.ViewModels;
 
+/// <summary>
+/// The main screen: pick a card and it is on the panel; adjust it and the change
+/// is on the panel at once — there is no "apply". Owns the device worker, the
+/// scene loop and the animation player, and remembers every choice in
+/// <see cref="AppSettings"/> so the next start (or the tray runner) continues it.
+/// </summary>
 public partial class MainViewModel : ObservableObject
 {
+    private static readonly string AnimationsFolder = Path.Combine(AppContext.BaseDirectory, "Animations");
+    private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#8FE3A8"));
+    private static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#F7D77A"));
+    private static readonly IBrush GreenBg = new SolidColorBrush(Color.Parse("#1F3A2A"));
+    private static readonly IBrush AmberBg = new SolidColorBrush(Color.Parse("#3B2A12"));
+
     private readonly DeviceWorker _worker;
     private readonly SceneRunner _runner;
     private readonly AnimationPlayer _animPlayer;
-    private Func<ProfileConfigV2> _sceneFactory;
-    private bool _suppressReapply;
-    private FrameAnimation? _animation;
+    private readonly ISystemMetricsProvider _metrics;
+    private readonly Compositor _thumbCompositor = new();
+    private readonly Dictionary<string, FrameAnimation> _animations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _applyDebounce;
+    private readonly DispatcherTimer _brightnessDebounce;
+    private readonly DispatcherTimer _saveDebounce;
+    private readonly DispatcherTimer _tick;
+
+    private AppSettings _settings;
+    private SceneSelection _selection;
+    private ProfileConfigV2? _customProfile;      // a design applied from the designer, not a card
+    private bool _loading;                        // copying the selection into the controls: don't re-apply
     private bool _runnerPausedForAnimation;
+    private int? _lastAppliedBrightness;
+    private DateTime? _unavailableSince = DateTime.UtcNow;
+    private long _renderCount;
 
-    // What a background handoff needs to reproduce the panel exactly.
-    private string? _animationPath;          // file the current animation came from
-    private bool _animationMirrored;         // whether Mirror was applied to it
-    private int? _lastAppliedBrightness;     // only re-sent if the user actually set one
-    private string _sceneLabel = "Clock";    // the scene underneath any animation
+    private readonly bool _sandbox;
 
-    /// <summary>Set by the View: prompt for a file to open, returning its path or null if cancelled.</summary>
-    public Func<Task<string?>>? RequestOpenPath { get; set; }
-
-    /// <summary>Set by the View: prompt for a save location (suggested name), returning its path or null.</summary>
-    public Func<string, Task<string?>>? RequestSavePath { get; set; }
-
-    public MainViewModel(ISystemMetricsProvider? metrics = null)
+    /// <param name="sandbox">
+    /// For self-tests and screenshots: never open the real device and never read or
+    /// write the person's settings, so a test run cannot change their panel.
+    /// </param>
+    public MainViewModel(ISystemMetricsProvider? metrics = null, bool sandbox = false)
     {
-        UpdatePreview(new byte[Matrix900.FrameSize]);
+        _sandbox = sandbox;
+        _metrics = metrics ?? NullSystemMetricsProvider.Instance;
+        _settings = sandbox ? new AppSettings() : AppSettingsStore.Load();
+        _selection = _settings.Scene;
 
-        _worker = new DeviceWorker();
+        _worker = sandbox ? new DeviceWorker(() => Array.Empty<Matrix900DeviceHandle>()) : new DeviceWorker();
         _worker.StatusChanged += OnStatusChanged;
         _worker.Start();
 
-        _runner = new SceneRunner(_worker, metrics);
+        _runner = new SceneRunner(_worker, _metrics);
         _runner.FrameRendered += OnFrameRendered;
-        _runner.RenderError += msg => Dispatcher.UIThread.Post(() => ErrorText = msg);
+        _runner.RenderError += msg => Dispatcher.UIThread.Post(() => ShowRenderError(msg));
 
         _animPlayer = new AnimationPlayer(_worker);
         _animPlayer.FrameReady += OnAnimationFrame;
-        _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps((double)AnimationFps);
 
-        _sceneFactory = () => ScenePresets.Clock(color: FgColorHex);
-        ReapplyScene();
+        _applyDebounce = Debounce(180, ApplySelection);
+        _brightnessDebounce = Debounce(250, SendBrightness);
+        _saveDebounce = Debounce(1000, SaveSettings);
+        _tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _tick.Tick += (_, _) => OnTick();
+        _tick.Start();
 
-        Editor = new EditorViewModel(ApplyEditorProfile, () => CurrentProfile());
+        Swatches = new[]
+        {
+            new SwatchViewModel("#F2A3C3", "櫻花粉"), new SwatchViewModel("#FFFFFF", "白"),
+            new SwatchViewModel("#F7D77A", "金"), new SwatchViewModel("#8FD3FF", "天空藍"),
+            new SwatchViewModel("#9CF0B5", "薄荷綠"), new SwatchViewModel("#FF8A7A", "珊瑚紅"),
+            new SwatchViewModel("#C9A7FF", "薰衣草紫"),
+        };
+        DateOptions = new[]
+        {
+            new DateOptionViewModel(DateFormat.DayMonthFullYear, "日.月.年", OnDatePicked),
+            new DateOptionViewModel(DateFormat.DayMonthShortYear, "日.月.年（短）", OnDatePicked),
+            new DateOptionViewModel(DateFormat.DayMonth, "日.月", OnDatePicked),
+            new DateOptionViewModel(DateFormat.WeekdayDayMonth, "星期 日.月", OnDatePicked),
+        };
+
+        UpdatePreview(new byte[Matrix900.FrameSize]);
+        BuildCards();
+
+        Brightness = _settings.Brightness ?? 60;
+        if (_settings.Brightness is int saved) { _lastAppliedBrightness = saved; TrySend(() => _worker.SetBrightness(saved)); }
+
+        var start = FindCard(_selection) ?? Cards.First();
+        SelectCard(start);
     }
 
-    /// <summary>The free-layout editor (second tab). Shares this VM's device + preview pipeline.</summary>
-    public EditorViewModel Editor { get; }
+    // ---- gallery ----------------------------------------------------------
 
-    private void ApplyEditorProfile(ProfileConfigV2 profile)
+    public ObservableCollection<SceneCardViewModel> Cards { get; } = new();
+
+    [ObservableProperty] private SceneCardViewModel? _selectedCard;
+    [ObservableProperty] private string _previewTitle = "";
+
+    /// <summary>The kind the adjust panel is showing; null for a design from the designer.</summary>
+    [ObservableProperty] private SceneKind? _selectedKind;
+
+    /// <summary>Raised when the person wants to design their own scene (the View opens the designer).</summary>
+    public event Action? DesignerRequested;
+
+    /// <summary>Raised when the app must exit without asking (e.g. it relaunched itself elevated).</summary>
+    public event Action? ExitRequested;
+
+    private void BuildCards()
     {
-        EnsureAnimationStopped();
-        _sceneFactory = () => profile;
-        SceneName = _sceneLabel = "Editor";
-        _suppressReapply = true;
-        RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
-        _suppressReapply = false;
-        _runner.SetProfile(profile);
+        Cards.Add(new SceneCardViewModel(SceneKind.Clock, "時鐘", "顯示目前時間"));
+        Cards.Add(new SceneCardViewModel(SceneKind.Date, "日期", "顯示今天日期"));
+        Cards.Add(new SceneCardViewModel(SceneKind.Text, "文字", "輸入一段英文字"));
+        Cards.Add(new SceneCardViewModel(SceneKind.Solid, "純色", "整條燈一個顏色"));
+        Cards.Add(new SceneCardViewModel(SceneKind.Metrics, "系統監控", "CPU、GPU、記憶體"));
+        if (Directory.Exists(AnimationsFolder))
+            foreach (var file in Directory.GetFiles(AnimationsFolder, "*.json").OrderBy(f => f))
+                Cards.Add(new SceneCardViewModel(SceneKind.Animation, AnimationName(file), "動畫", file));
+        Cards.Add(new SceneCardViewModel(SceneKind.Blank, "全黑", "關掉燈條畫面"));
+        Cards.Add(new SceneCardViewModel(SceneKind.Design, "自己設計一個", "", isAddCard: true));
+        foreach (var card in Cards) RenderThumbnail(card);
     }
 
-    // ---- bound state ------------------------------------------------------
+    private static string AnimationName(string file)
+        => Path.GetFileNameWithoutExtension(file).Equals("sakura_frames", StringComparison.OrdinalIgnoreCase)
+            ? "櫻花動畫" : Path.GetFileNameWithoutExtension(file);
 
-    [ObservableProperty] private Bitmap? _previewBitmap;
+    private SceneCardViewModel? FindCard(SceneSelection s)
+    {
+        if (s.Kind == SceneKind.Animation)
+        {
+            string? name = s.Path is null ? null : Path.GetFileName(s.Path);
+            return Cards.FirstOrDefault(c => c.Kind == SceneKind.Animation && c.Path is not null
+                && (string.Equals(c.Path, s.Path, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileName(c.Path), name, StringComparison.OrdinalIgnoreCase)));
+        }
+        return Cards.FirstOrDefault(c => c.IsSceneCard && c.Kind == s.Kind && c.Kind != SceneKind.Design);
+    }
 
-    public IReadOnlyList<int> BrightnessOptions { get; } = new[] { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
-    public IReadOnlyList<HorizontalAlignment> AlignOptions { get; } =
-        new[] { HorizontalAlignment.Start, HorizontalAlignment.Center, HorizontalAlignment.End };
+    [RelayCommand]
+    private void SelectCard(SceneCardViewModel? card)
+    {
+        if (card is null) return;
+        if (card.IsAddCard) { DesignerRequested?.Invoke(); return; }
 
-    [ObservableProperty] private bool _deviceAvailable;
-    [ObservableProperty] private string _statusText = "Starting…";
-    [ObservableProperty] private string? _devicePath;
+        _customProfile = null;
+        if (!ReferenceEquals(card, SelectedCard) && (_animPlayer.IsPlaying || _animPlayer.IsPaused))
+            _animPlayer.Stop();             // a different card starts fresh (the scene loop stays paused until needed)
+        foreach (var c in Cards) c.IsSelected = ReferenceEquals(c, card);
+        SelectedCard = card;
+        SelectedKind = card.Kind;
+        PreviewTitle = card.Title;
+        _selection = _selection with { Kind = card.Kind, Path = card.Path };
+        LoadControlsFromSelection();
+        ApplySelection();
+        ScheduleSave();
+    }
+
+    // ---- adjust panel: shared colour + rainbow ----------------------------
+
+    public IReadOnlyList<SwatchViewModel> Swatches { get; }
+
+    [ObservableProperty] private string _activeColor = SceneCatalog.DefaultColor;
+    [ObservableProperty] private Color _activeColorValue = Color.Parse(SceneCatalog.DefaultColor);
+    [ObservableProperty] private bool _activeRainbow;
+
+    public bool ShowColorSection => SelectedKind is SceneKind.Clock or SceneKind.Date or SceneKind.Text or SceneKind.Solid or SceneKind.Metrics;
+    public bool ShowRainbow => SelectedKind is SceneKind.Clock or SceneKind.Date or SceneKind.Text;
+
+    partial void OnSelectedKindChanged(SceneKind? value)
+    {
+        OnPropertyChanged(nameof(ShowColorSection));
+        OnPropertyChanged(nameof(ShowRainbow));
+        OnPropertyChanged(nameof(IsCustomDesign));
+    }
+
+    public bool IsCustomDesign => SelectedKind is null;
+
+    [RelayCommand]
+    private void PickSwatch(SwatchViewModel swatch) => ActiveColor = swatch.Hex;
+
+    partial void OnActiveColorChanged(string value)
+    {
+        foreach (var s in Swatches) s.IsSelected = string.Equals(s.Hex, value, StringComparison.OrdinalIgnoreCase);
+        if (Color.TryParse(value, out var c) && c != ActiveColorValue) ActiveColorValue = c;
+        if (_loading) return;
+        _selection = SelectedKind switch
+        {
+            SceneKind.Clock => _selection with { Clock = _selection.Clock with { Color = value } },
+            SceneKind.Date => _selection with { Date = _selection.Date with { Color = value } },
+            SceneKind.Text => _selection with { Text = _selection.Text with { Color = value } },
+            SceneKind.Solid => _selection with { Solid = _selection.Solid with { Color = value } },
+            SceneKind.Metrics => _selection with { Metrics = _selection.Metrics with { Color = value } },
+            _ => _selection,
+        };
+        Changed();
+    }
+
+    partial void OnActiveColorValueChanged(Color value)
+    {
+        string hex = $"#{value.R:X2}{value.G:X2}{value.B:X2}";
+        if (!string.Equals(hex, ActiveColor, StringComparison.OrdinalIgnoreCase)) ActiveColor = hex;
+    }
+
+    partial void OnActiveRainbowChanged(bool value)
+    {
+        if (_loading) return;
+        _selection = SelectedKind switch
+        {
+            SceneKind.Clock => _selection with { Clock = _selection.Clock with { Rainbow = value } },
+            SceneKind.Date => _selection with { Date = _selection.Date with { Rainbow = value } },
+            SceneKind.Text => _selection with { Text = _selection.Text with { Rainbow = value } },
+            _ => _selection,
+        };
+        Changed();
+    }
+
+    // ---- clock --------------------------------------------------------------
+
+    [ObservableProperty] private bool _hour24 = true;
+    [ObservableProperty] private bool _showSeconds;
+
+    public bool Hour12
+    {
+        get => !Hour24;
+        set { if (value) Hour24 = false; }
+    }
+
+    partial void OnHour24Changed(bool value)
+    {
+        OnPropertyChanged(nameof(Hour12));
+        if (_loading) return;
+        _selection = _selection with { Clock = _selection.Clock with { Hour24 = value } };
+        Changed();
+    }
+
+    partial void OnShowSecondsChanged(bool value)
+    {
+        if (_loading) return;
+        _selection = _selection with { Clock = _selection.Clock with { ShowSeconds = value } };
+        Changed();
+    }
+
+    // ---- date ---------------------------------------------------------------
+
+    public IReadOnlyList<DateOptionViewModel> DateOptions { get; }
+
+    private void OnDatePicked(DateOptionViewModel option)
+    {
+        foreach (var o in DateOptions) if (!ReferenceEquals(o, option)) o.IsSelected = false;
+        if (_loading) return;
+        _selection = _selection with { Date = _selection.Date with { Format = option.Format } };
+        Changed();
+    }
+
+    private void RefreshDateSamples()
+    {
+        var now = DateTime.Now;
+        foreach (var o in DateOptions) o.Sample = WidgetRenderers.FormatDate(now, o.Format, _settings.WeekdayLanguage);
+    }
+
+    // ---- text ---------------------------------------------------------------
+
+    [ObservableProperty] private string _textContent = "SAKURA";
+    [ObservableProperty] private bool _marquee;
+    [ObservableProperty] private HorizontalAlignment _textAlignment = HorizontalAlignment.Center;
+    [ObservableProperty] private string? _textUnsupportedHint;
+    [ObservableProperty] private bool _textLowercaseHint;
+    [ObservableProperty] private bool _textTooLong;
+
+    public bool AlignLeft { get => TextAlignment == HorizontalAlignment.Start; set { if (value) TextAlignment = HorizontalAlignment.Start; } }
+    public bool AlignCenter { get => TextAlignment == HorizontalAlignment.Center; set { if (value) TextAlignment = HorizontalAlignment.Center; } }
+    public bool AlignRight { get => TextAlignment == HorizontalAlignment.End; set { if (value) TextAlignment = HorizontalAlignment.End; } }
+
+    partial void OnTextContentChanged(string value)
+    {
+        UpdateTextHints();
+        if (_loading) return;
+        _selection = _selection with { Text = _selection.Text with { Content = value } };
+        Changed();
+    }
+
+    partial void OnMarqueeChanged(bool value)
+    {
+        UpdateTextHints();
+        if (_loading) return;
+        _selection = _selection with { Text = _selection.Text with { Marquee = value } };
+        Changed();
+    }
+
+    partial void OnTextAlignmentChanged(HorizontalAlignment value)
+    {
+        OnPropertyChanged(nameof(AlignLeft));
+        OnPropertyChanged(nameof(AlignCenter));
+        OnPropertyChanged(nameof(AlignRight));
+        if (_loading) return;
+        _selection = _selection with { Text = _selection.Text with { Alignment = value } };
+        Changed();
+    }
+
+    [RelayCommand]
+    private void UseMarquee() => Marquee = true;
+
+    private void UpdateTextHints()
+    {
+        var a = TextSupport.Analyze(TextContent ?? "");
+        TextUnsupportedHint = a.HasUnsupported
+            ? $"「{a.Unsupported}」無法顯示：燈條的字型只有英文字母、數字和 {TextSupport.SupportedSymbols} 這幾個符號，中文會被略過。"
+            : null;
+        TextLowercaseHint = a.HadLowercase;
+        TextTooLong = !Marquee && !TextSupport.FitsWidth(a.Displayable.Trim());
+    }
+
+    // ---- system monitor -------------------------------------------------------
+
+    [ObservableProperty] private bool _metricCpuLoad;
+    [ObservableProperty] private bool _metricCpuTemp;
+    [ObservableProperty] private bool _metricGpuTemp;
+    [ObservableProperty] private bool _metricMemory;
+    [ObservableProperty] private bool _tooManyMetrics;
+
+    /// <summary>Temperatures and fans need an elevated process; say so instead of showing a bare "--".</summary>
+    public bool ShowAdminHint { get; } = !IsElevated();
+
+    partial void OnMetricCpuLoadChanged(bool value) => MetricsChanged();
+    partial void OnMetricCpuTempChanged(bool value) => MetricsChanged();
+    partial void OnMetricGpuTempChanged(bool value) => MetricsChanged();
+    partial void OnMetricMemoryChanged(bool value) => MetricsChanged();
+
+    private void MetricsChanged()
+    {
+        var chosen = new List<MetricKind>();
+        if (MetricCpuLoad) chosen.Add(MetricKind.CpuLoad);
+        if (MetricCpuTemp) chosen.Add(MetricKind.CpuTemp);
+        if (MetricGpuTemp) chosen.Add(MetricKind.GpuTemp);
+        if (MetricMemory) chosen.Add(MetricKind.MemoryUsed);
+        TooManyMetrics = chosen.Count > SceneCatalog.MaxMetrics;
+        if (_loading) return;
+        _selection = _selection with { Metrics = _selection.Metrics with { Metrics = chosen.ToArray() } };
+        Changed();
+    }
+
+    [RelayCommand]
+    private void RestartAsAdmin()
+    {
+        try
+        {
+            SaveSettings();
+            try { SessionStore.Save(CaptureSession()); } catch { }
+            var psi = new ProcessStartInfo(Environment.ProcessPath!, Background.BackgroundHost.RestoreArgument)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+            };
+            Process.Start(psi);
+            ExitRequested?.Invoke();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            ErrorText = "已取消。沒有系統管理員權限時，溫度和風扇會顯示「--」。";
+        }
+    }
+
+    // ---- animation ------------------------------------------------------------
+
+    [ObservableProperty] private bool _animationPlaying = true;
+    [ObservableProperty] private double _animationFps = 1.0;
+    [ObservableProperty] private bool _animationMirror;
+
+    public double MaxAnimationFps => _settings.MaxAnimationFps;
+    public string PlayPauseLabel => AnimationPlaying ? "暫停（停在目前畫面）" : "繼續播放";
+    public string AnimationSpeedText => $"每秒 {AnimationFps:0.0} 張 · {(AnimationFps <= 2.0 ? "穩定" : "可能偶爾卡住")}";
+
+    partial void OnAnimationPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseLabel));
+
+    partial void OnAnimationFpsChanged(double value)
+    {
+        OnPropertyChanged(nameof(AnimationSpeedText));
+        if (_loading) return;
+        _selection = _selection with { AnimationFps = Math.Round(value, 1) };
+        Changed();
+    }
+
+    partial void OnAnimationMirrorChanged(bool value)
+    {
+        if (_loading) return;
+        _selection = _selection with { AnimationMirror = value };
+        Changed();
+    }
+
+    [RelayCommand]
+    private void TogglePlay()
+    {
+        if (_animPlayer.IsPlaying) { _animPlayer.Pause(); AnimationPlaying = false; }
+        else if (_animPlayer.IsPaused) { _animPlayer.Resume(); AnimationPlaying = true; }
+        else { ApplySelection(); }
+    }
+
+    // ---- brightness -------------------------------------------------------------
+
+    [ObservableProperty] private double _brightness = 60;
+
+    /// <summary>The preview dims with the brightness slider, as the strip does.</summary>
+    public double PreviewOpacity => 0.35 + 0.65 * Math.Clamp(Brightness, 0, 100) / 100.0;
+
+    partial void OnBrightnessChanged(double value)
+    {
+        OnPropertyChanged(nameof(PreviewOpacity));
+        _brightnessDebounce.Stop();
+        _brightnessDebounce.Start();
+    }
+
+    private void SendBrightness()
+    {
+        int pct = Math.Clamp((int)Math.Round(Brightness), 1, 100);
+        if (_lastAppliedBrightness == pct) return;
+        if (TrySend(() => _worker.SetBrightness(pct)))
+        {
+            _lastAppliedBrightness = pct;
+            _settings = _settings with { Brightness = pct };
+            ScheduleSave();
+        }
+    }
+
+    // ---- connection -------------------------------------------------------------
+
+    [ObservableProperty] private string _connectionText = "正在尋找燈條…";
+    [ObservableProperty] private IBrush _connectionBrush = Amber;
+    [ObservableProperty] private IBrush _connectionBackground = AmberBg;
+    [ObservableProperty] private bool _showNotFoundBanner;
+    private bool _deviceAvailable;
+
+    [RelayCommand]
+    private void RetrySearch()
+    {
+        _unavailableSince = DateTime.UtcNow;
+        UpdateConnection();
+        _worker.RetryNow();
+    }
+
+    private void UpdateConnection()
+    {
+        if (_deviceAvailable)
+        {
+            ConnectionText = "燈條已連接";
+            ConnectionBrush = Green;
+            ConnectionBackground = GreenBg;
+            ShowNotFoundBanner = false;
+            return;
+        }
+        bool searching = _unavailableSince is { } since && DateTime.UtcNow - since < TimeSpan.FromSeconds(4);
+        ConnectionText = searching ? "正在尋找燈條…" : "找不到燈條";
+        ConnectionBrush = Amber;
+        ConnectionBackground = AmberBg;
+        ShowNotFoundBanner = !searching;
+    }
+
+    // ---- preview, errors and the debug panel ----------------------------------
+
+    /// <summary>The preview, split like the real strip: the 60-column and the 30-column segment.</summary>
+    [ObservableProperty] private Bitmap? _previewLeft;
+    [ObservableProperty] private Bitmap? _previewRight;
     [ObservableProperty] private string? _errorText;
-    [ObservableProperty] private string _detailStats = "";
+
+    /// <summary>Debug panel (kept on purpose): what the renderer and the device worker are doing.</summary>
     [ObservableProperty] private string _renderInfo = "";
-    [ObservableProperty] private string _sceneName = "Clock";
-    private long _renderCount;
-    [ObservableProperty] private int _selectedBrightness = 50;
-    [ObservableProperty] private string _colorHex = "#F2A3C3";
-    [ObservableProperty] private string _fgColorHex = "#FFFFFF";
-    [ObservableProperty] private string _textInput = "SAKURA";
-    [ObservableProperty] private HorizontalAlignment _selectedAlign = HorizontalAlignment.Center;
-    [ObservableProperty] private bool _rainbowEnabled;
+    [ObservableProperty] private string _detailStats = "";
+    [ObservableProperty] private string? _devicePath;
+    [ObservableProperty] private string? _lastError;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanPlayAnimation))]
-    private bool _animationLoaded;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanPlayAnimation))]
-    private bool _animationPlaying;
-
-    [ObservableProperty] private bool _animationPaused;
-    [ObservableProperty] private bool _playAnimationOnDevice = true;
-
-    /// <summary>Play is available once an animation is loaded and not already running.</summary>
-    public bool CanPlayAnimation => AnimationLoaded && !AnimationPlaying;
-    [ObservableProperty] private string _animationInfo = "No animation loaded.";
-
-    /// <summary>Device render rate for animation playback (frames/second, 0.0–5.0, one
-    /// decimal). The panel commits a full image with a settle gap, so only low rates
-    /// are reliable (≈1–2 fps); higher rates can freeze the panel on one frame.</summary>
-    [ObservableProperty] private decimal _animationFps = 1.0m;
-
-    public const decimal MinAnimationFps = 0.0m;
-    public const decimal MaxAnimationFps = 5.0m;
-
-    partial void OnAnimationFpsChanged(decimal value)
+    private void ShowRenderError(string? raw)
     {
-        double fps = (double)Math.Clamp(value, MinAnimationFps, MaxAnimationFps);
-        _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps);   // 0 fps holds
-        if (AnimationPlaying && _animation is not null)
-            _animPlayer.Play(_animation, PlayAnimationOnDevice, _animPlayer.CurrentIndex);   // new rate, same frame
+        LastError = raw;
+        ErrorText = raw switch
+        {
+            null => null,
+            "UnsupportedGlyph" => "有些字元燈條無法顯示。",
+            "ContentTooWide" => "內容太長，燈條放不下。",
+            "ContentTooTall" => "字型太高，燈條放不下。",
+            _ => "畫面暫時無法顯示（詳細原因在下方「除錯資訊」）。",
+        };
     }
 
-    partial void OnRainbowEnabledChanged(bool value)
+    // ---- applying ---------------------------------------------------------------
+
+    private void Changed()
     {
-        if (_suppressReapply) return;
-        ReapplyScene();
+        _applyDebounce.Stop();
+        _applyDebounce.Start();
+        ScheduleSave();
     }
 
-    // ---- commands ---------------------------------------------------------
+    /// <summary>Put the current selection on the panel (and re-draw its card thumbnail).</summary>
+    private void ApplySelection() => ApplySelection(startFrame: 0, startPaused: false);
 
-    [RelayCommand]
-    private void ApplyBrightness() => TryRun(() =>
+    private void ApplySelection(int startFrame, bool startPaused)
     {
-        _worker.SetBrightness(SelectedBrightness);
-        _lastAppliedBrightness = SelectedBrightness;
-    });
-
-    [RelayCommand]
-    private void ShowClock() => SetScene("Clock", () => ScenePresets.Clock(color: FgColorHex));
-
-    [RelayCommand]
-    private void ShowDate() => SetScene("Date", () => ScenePresets.Date(color: FgColorHex));
-
-    [RelayCommand]
-    private void ShowText() => SetScene("Text", () => ScenePresets.Text(TextInput, FgColorHex, SelectedAlign));
-
-    [RelayCommand]
-    private void ShowColor() => SetScene("Solid color", () => ScenePresets.SolidColor(ColorHex));
-
-    [RelayCommand]
-    private void ShowBlank() => SetScene("Blank", ScenePresets.Blank);
-
-    [RelayCommand]
-    private async Task ExportProfile()
-    {
-        if (RequestSavePath is null) return;
         try
         {
             ErrorText = null;
-            var profile = CurrentProfile();
-            string json = ProfileSerializer.Serialize(profile);
-            string? path = await RequestSavePath($"{Sanitize(SceneName)}.nexprofile.json");
-            if (path is null) return;
-            await File.WriteAllTextAsync(path, json);
-            StatusText = $"Exported profile to {Path.GetFileName(path)}";
+            if (_customProfile is not null)
+            {
+                StopAnimation();
+                _runner.SetProfile(_customProfile);
+                return;
+            }
+            if (_selection.Kind == SceneKind.Animation)
+            {
+                PlayAnimation(startFrame, startPaused);
+            }
+            else
+            {
+                StopAnimation();
+                _runner.SetProfile(SceneCatalog.Build(_selection, _settings.WeekdayLanguage) ?? ScenePresets.Blank());
+            }
+            if (SelectedCard is not null) RenderThumbnail(SelectedCard);
         }
-        catch (Exception ex) { ErrorText = $"Export failed: {ex.Message}"; }
-    }
-
-    [RelayCommand]
-    private async Task ImportProfile()
-    {
-        if (RequestOpenPath is null) return;
-        try
+        catch (Exception ex)
         {
-            ErrorText = null;
-            string? path = await RequestOpenPath();
-            if (path is null) return;
-            string json = await File.ReadAllTextAsync(path);
-            var profile = ProfileSerializer.Deserialize(json);
-            ApplyImportedProfile(profile, Path.GetFileNameWithoutExtension(path));
+            LastError = ex.ToString();
+            ErrorText = "畫面暫時無法顯示（詳細原因在下方「除錯資訊」）。";
         }
-        catch (Exception ex) { ErrorText = $"Import failed: {ex.Message}"; }
     }
 
-    // ---- animation --------------------------------------------------------
-
-    [RelayCommand]
-    private async Task ImportAnimation()
+    private void PlayAnimation(int startFrame, bool startPaused)
     {
-        if (RequestOpenPath is null) return;
-        try
+        var animation = LoadAnimation(_selection.Path);
+        if (animation is null)
         {
-            ErrorText = null;
-            string? path = await RequestOpenPath();
-            if (path is null) return;
-            string json = await File.ReadAllTextAsync(path);
-            var animation = FrameAnimationLoader.Load(json);
-            _animPlayer.Stop();
-            AnimationPlaying = false;
-            AnimationPaused = false;
-            _animation = animation;
-            _animationPath = path;
-            _animationMirrored = false;
-            AnimationLoaded = true;
-            AnimationInfo = $"{Path.GetFileName(path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
-            // Hold the scene loop and show the first frame; nothing is pushed to
-            // the device until Play (and only then if "play on panel" is on).
-            PauseRunnerForAnimation();
-            UpdatePreview(animation.DeviceFrames[0]);
-            SceneName = "Animation (ready)";
+            StopAnimation();
+            _runner.SetProfile(ScenePresets.Blank());
+            ErrorText = "找不到這個動畫檔案。";
+            return;
         }
-        catch (Exception ex) { ErrorText = $"Animation import failed: {ex.Message}"; }
+        PauseRunnerForAnimation();
+        double fps = Math.Clamp(_selection.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+        _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps);
+        int frame = _animPlayer.IsPlaying || _animPlayer.IsPaused ? _animPlayer.CurrentIndex : startFrame;
+        bool keepPaused = _animPlayer.IsPaused || startPaused;
+        _animPlayer.Play(animation, toDevice: true, startIndex: frame);
+        if (keepPaused) _animPlayer.Pause();
+        AnimationPlaying = !keepPaused;
     }
 
-    [RelayCommand]
-    private void PlayAnimation()
+    private FrameAnimation? LoadAnimation(string? path)
     {
-        if (_animation is null) return;
-        TryRun(() =>
+        if (path is null) return null;
+        if (!_animations.TryGetValue(path, out var animation))
         {
-            PauseRunnerForAnimation();
-            if (_animPlayer.IsPaused) _animPlayer.Resume();      // continue from the held frame
-            else _animPlayer.Play(_animation, PlayAnimationOnDevice);
-            AnimationPlaying = true;
-            AnimationPaused = false;
-            SceneName = "Animation (playing)";
-        });
+            try { animation = FrameAnimationLoader.Load(File.ReadAllText(path)); }
+            catch { return null; }
+            _animations[path] = animation;
+        }
+        return _selection.AnimationMirror ? animation.MirroredHorizontally() : animation;
     }
 
-    [RelayCommand]
-    private void PauseAnimation()
-    {
-        // Freeze on the current frame: stop advancing but DON'T hand the panel
-        // back to the scene loop, so the last frame stays on the display.
-        _animPlayer.Pause();
-        AnimationPlaying = false;
-        AnimationPaused = true;
-        SceneName = "Animation (paused)";
-    }
-
-    [RelayCommand]
     private void StopAnimation()
     {
-        _animPlayer.Stop();
-        AnimationPlaying = false;
-        AnimationPaused = false;
-        ResumeRunnerIfPaused();              // restore the previous scene on the panel
-        SceneName = "Animation (ready)";
-    }
-
-    [RelayCommand]
-    private void MirrorAnimation()
-    {
-        if (_animation is null) return;
-        bool wasPlaying = AnimationPlaying;
-        _animPlayer.Stop();
-        AnimationPlaying = false;
-        AnimationPaused = false;
-        _animation = _animation.MirroredHorizontally();
-        _animationMirrored = !_animationMirrored;
-        UpdatePreview(_animation.DeviceFrames[0]);
-        if (wasPlaying) PlayAnimation();
-    }
-
-    partial void OnPlayAnimationOnDeviceChanged(bool value)
-    {
-        if (AnimationPlaying && _animation is not null)
-            _animPlayer.Play(_animation, value, _animPlayer.CurrentIndex);   // new target, same frame
-    }
-
-    /// <summary>Stop any animation and hand the panel back to the scene loop. Called by every scene change.</summary>
-    private void EnsureAnimationStopped()
-    {
-        if (_animPlayer.IsPlaying || _animPlayer.IsPaused)
-        {
-            _animPlayer.Stop();
-            AnimationPlaying = false;
-            AnimationPaused = false;
-        }
+        if (_animPlayer.IsPlaying || _animPlayer.IsPaused) _animPlayer.Stop();
         ResumeRunnerIfPaused();
     }
 
@@ -306,201 +596,263 @@ public partial class MainViewModel : ObservableObject
         _runner.Resume();
     }
 
-    private void OnAnimationFrame(byte[] deviceFrame)
-        => Dispatcher.UIThread.Post(() =>
+    /// <summary>Copy the selected card's saved settings into the adjust-panel controls.</summary>
+    private void LoadControlsFromSelection()
+    {
+        _loading = true;
+        try
         {
-            UpdatePreview(deviceFrame);
-            RenderInfo = $"animation  playing={AnimationPlaying}  onDevice={PlayAnimationOnDevice}";
-        });
-
-    private void ApplyImportedProfile(ProfileConfigV2 profile, string label)
-    {
-        EnsureAnimationStopped();
-        _sceneFactory = () => profile;
-        SceneName = _sceneLabel = label.Length == 0 ? "Imported" : label;
-        _suppressReapply = true;
-        RainbowEnabled = profile.Effect is ForegroundRainbowEffect;
-        _suppressReapply = false;
-        if (profile.Brightness is int pct) ApplyBrightnessValue(pct);
-        // Apply the imported profile verbatim (not via ReapplyScene) so its effect
-        // and per-widget settings survive exactly as authored.
-        _runner.SetProfile(profile);
+            var s = _selection;
+            ActiveColor = s.Kind switch
+            {
+                SceneKind.Clock => s.Clock.Color,
+                SceneKind.Date => s.Date.Color,
+                SceneKind.Text => s.Text.Color,
+                SceneKind.Solid => s.Solid.Color,
+                SceneKind.Metrics => s.Metrics.Color,
+                _ => ActiveColor,
+            };
+            ActiveRainbow = s.Kind switch
+            {
+                SceneKind.Clock => s.Clock.Rainbow,
+                SceneKind.Date => s.Date.Rainbow,
+                SceneKind.Text => s.Text.Rainbow,
+                _ => false,
+            };
+            Hour24 = s.Clock.Hour24;
+            ShowSeconds = s.Clock.ShowSeconds;
+            foreach (var o in DateOptions) o.IsSelected = o.Format == s.Date.Format;
+            RefreshDateSamples();
+            TextContent = s.Text.Content;
+            Marquee = s.Text.Marquee;
+            TextAlignment = s.Text.Alignment;
+            MetricCpuLoad = s.Metrics.Metrics.Contains(MetricKind.CpuLoad);
+            MetricCpuTemp = s.Metrics.Metrics.Contains(MetricKind.CpuTemp);
+            MetricGpuTemp = s.Metrics.Metrics.Contains(MetricKind.GpuTemp);
+            MetricMemory = s.Metrics.Metrics.Contains(MetricKind.MemoryUsed);
+            AnimationFps = Math.Clamp(s.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+            AnimationMirror = s.AnimationMirror;
+        }
+        finally { _loading = false; }
+        foreach (var sw in Swatches) sw.IsSelected = string.Equals(sw.Hex, ActiveColor, StringComparison.OrdinalIgnoreCase);
+        UpdateTextHints();
     }
 
-    private ProfileConfigV2 CurrentProfile()
+    // ---- thumbnails ---------------------------------------------------------------
+
+    private void RenderThumbnail(SceneCardViewModel card)
     {
-        var profile = _runner.Profile ?? _sceneFactory();
-        if (profile.Brightness is null) profile = profile with { Brightness = SelectedBrightness };
-        return profile;
+        if (card.IsAddCard) return;
+        try
+        {
+            byte[] frame;
+            if (card.Kind == SceneKind.Animation)
+            {
+                var animation = LoadAnimationRaw(card.Path);
+                frame = animation?.DeviceFrames[0] ?? new byte[Matrix900.FrameSize];
+            }
+            else
+            {
+                var profile = SceneCatalog.Build(_selection with { Kind = card.Kind, Path = card.Path }, _settings.WeekdayLanguage)
+                              ?? ScenePresets.Blank();
+                frame = _thumbCompositor.Render(profile, DateTimeOffset.Now, 0, _metrics.Sample()).DeviceFramebuffer;
+            }
+            card.Thumbnail = FramePreview.ToBitmap(frame);
+        }
+        catch { /* a thumbnail must never break the screen */ }
     }
 
-    // ---- background handoff ----------------------------------------------
+    private FrameAnimation? LoadAnimationRaw(string? path)
+    {
+        if (path is null) return null;
+        if (_animations.TryGetValue(path, out var a)) return a;
+        try { a = FrameAnimationLoader.Load(File.ReadAllText(path)); } catch { return null; }
+        _animations[path] = a;
+        return a;
+    }
+
+    private int _tickCount;
+
+    private void OnTick()
+    {
+        UpdateConnection();
+        if (++_tickCount % 30 == 0)
+        {
+            RefreshDateSamples();
+            foreach (var c in Cards) if (c.Kind is SceneKind.Clock or SceneKind.Date or SceneKind.Metrics) RenderThumbnail(c);
+        }
+    }
+
+    // ---- designer -------------------------------------------------------------------
+
+    [RelayCommand]
+    private void OpenDesigner() => DesignerRequested?.Invoke();
+
+    /// <summary>A designer view-model wired to this panel (opened by the View in its own window).</summary>
+    public EditorViewModel CreateDesigner() => new(ApplyDesign, () => _customProfile ?? _runner.Profile ?? ScenePresets.Clock());
+
+    private void ApplyDesign(ProfileConfigV2 profile)
+    {
+        _customProfile = profile;
+        foreach (var c in Cards) c.IsSelected = false;
+        SelectedCard = null;
+        SelectedKind = null;
+        PreviewTitle = "自訂設計";
+        ApplySelection();
+    }
+
+    // ---- background handoff ---------------------------------------------------------
 
     /// <summary>Capture what the panel is showing so the background runner can carry on from it.</summary>
     public SessionState CaptureSession()
     {
-        var scene = _runner.Profile ?? _sceneFactory();
-        bool animating = _animation is not null && _animationPath is not null
-            && (AnimationPlaying || AnimationPaused) && PlayAnimationOnDevice;
+        string label = SelectedCard?.Title ?? "自訂設計";
+        if (_customProfile is null && _selection.Kind == SceneKind.Animation && _selection.Path is not null)
+        {
+            return new SessionState
+            {
+                Mode = SessionMode.Animation,
+                Label = label,
+                Brightness = _lastAppliedBrightness,
+                Profile = SceneCatalog.Clock(_selection.Clock),
+                Animation = new AnimationSession
+                {
+                    Path = _selection.Path,
+                    Fps = _selection.AnimationFps,
+                    Mirror = _selection.AnimationMirror,
+                    Paused = _animPlayer.IsPaused,
+                    FrameIndex = _animPlayer.CurrentIndex,
+                },
+            };
+        }
         return new SessionState
         {
-            Mode = animating ? SessionMode.Animation : SessionMode.Profile,
-            Label = _sceneLabel,
+            Mode = SessionMode.Profile,
+            Label = label,
             Brightness = _lastAppliedBrightness,
-            Profile = scene,
-            Animation = animating
-                ? new AnimationSession
-                {
-                    Path = _animationPath!,
-                    Fps = (double)AnimationFps,
-                    Mirror = _animationMirrored,
-                    Paused = AnimationPaused,
-                    FrameIndex = _animPlayer.CurrentIndex,
-                }
-                : null,
+            Profile = _customProfile ?? _runner.Profile ?? ScenePresets.Clock(),
         };
     }
 
-    /// <summary>Continue from a session saved by the background runner (same scene, same frame).</summary>
+    /// <summary>Continue from the background runner's session: the same animation frame, or its design.</summary>
     public void RestoreSession(SessionState session)
     {
-        if (session.Brightness is int b) ApplyBrightnessValue(b);
-        if (session.Profile is not null)
+        if (session.Mode == SessionMode.Animation && session.Animation is { } a
+            && _selection.Kind == SceneKind.Animation
+            && string.Equals(Path.GetFileName(a.Path), Path.GetFileName(_selection.Path), StringComparison.OrdinalIgnoreCase))
         {
-            try { ApplyImportedProfile(session.Profile, session.Label ?? "Restored"); }
-            catch (Exception ex) { ErrorText = $"Could not restore the scene: {ex.Message}"; }
+            StopAnimation();
+            ApplySelection(a.FrameIndex, a.Paused);
         }
-
-        if (session.Mode != SessionMode.Animation || session.Animation is not { } a) return;
-        try
+        else if (session.Mode == SessionMode.Profile && session.Label == "自訂設計" && session.Profile is not null)
         {
-            var animation = FrameAnimationLoader.Load(File.ReadAllText(a.Path));
-            if (a.Mirror) animation = animation.MirroredHorizontally();
-            _animation = animation;
-            _animationPath = a.Path;
-            _animationMirrored = a.Mirror;
-            AnimationLoaded = true;
-            AnimationInfo = $"{Path.GetFileName(a.Path)} — {animation.Count} frames @ {animation.Fps:0.#} fps";
-            AnimationFps = Math.Clamp((decimal)a.Fps, MinAnimationFps, MaxAnimationFps);
-            PlayAnimationOnDevice = true;
-
-            PauseRunnerForAnimation();
-            _animPlayer.Play(animation, toDevice: true, startIndex: a.FrameIndex);
-            AnimationPlaying = true;
-            SceneName = "Animation (playing)";
-            if (a.Paused) PauseAnimation();
+            ApplyDesign(session.Profile);
         }
-        catch (Exception ex) { ErrorText = $"Could not restore the animation: {ex.Message}"; }
     }
 
-    private void ApplyBrightnessValue(int pct)
+    // ---- settings ---------------------------------------------------------------
+
+    public AppSettings Settings => _settings;
+
+    /// <summary>Replace the settings (from the settings window) and re-apply what they affect.</summary>
+    public void UpdateSettings(AppSettings settings)
     {
-        try { _worker.SetBrightness(pct); _lastAppliedBrightness = pct; }
-        catch { /* invalid value or device absent */ }
-        SelectedBrightness = NearestBrightnessOption(pct);
+        _settings = settings with { Scene = _selection, Brightness = _settings.Brightness };
+        OnPropertyChanged(nameof(MaxAnimationFps));
+        if (AnimationFps > _settings.MaxAnimationFps) AnimationFps = _settings.MaxAnimationFps;
+        RefreshDateSamples();
+        ApplySelection();
+        SaveSettings();
     }
 
-    private int NearestBrightnessOption(int pct)
+    private void ScheduleSave()
     {
-        int best = BrightnessOptions[0];
-        foreach (int o in BrightnessOptions)
-            if (Math.Abs(o - pct) < Math.Abs(best - pct)) best = o;
-        return best;
+        _saveDebounce.Stop();
+        _saveDebounce.Start();
     }
 
-    private static string Sanitize(string name)
+    public void SaveSettings()
     {
-        foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return string.IsNullOrWhiteSpace(name) ? "profile" : name;
+        _settings = _settings with { Scene = _selection };
+        if (_sandbox) return;
+        try { AppSettingsStore.Save(_settings); } catch { /* not fatal */ }
     }
 
-    // ---- helpers ----------------------------------------------------------
-
-    private void SetScene(string name, Func<ProfileConfigV2> factory)
-    {
-        EnsureAnimationStopped();
-        SceneName = _sceneLabel = name;
-        _sceneFactory = factory;
-        ReapplyScene();
-    }
-
-    private void ReapplyScene()
-    {
-        TryRun(() =>
-        {
-            var profile = _sceneFactory();
-            if (RainbowEnabled && profile.Regions.Count > 0)
-                profile = profile with { Effect = new ForegroundRainbowEffect { Speed = 0.3 } };
-            _runner.SetProfile(profile);
-        });
-    }
-
-    private void TryRun(Action action)
-    {
-        try { ErrorText = null; action(); }
-        catch (Exception ex) { ErrorText = ex.Message; }
-    }
+    // ---- device events ------------------------------------------------------------
 
     private void OnFrameRendered(byte[] deviceFrame)
         => Dispatcher.UIThread.Post(() =>
         {
             _renderCount++;
-            int lit = 0;
-            for (int i = 0; i < deviceFrame.Length; i += 3)
-                if (deviceFrame[i] != 0 || deviceFrame[i + 1] != 0 || deviceFrame[i + 2] != 0) lit++;
-            RenderInfo = $"scene={SceneName}  rainbow={RainbowEnabled}  frames={_renderCount}  lit={lit}";
+            RenderInfo = $"scene={_selection.Kind} custom={_customProfile is not null} frames={_renderCount} lit={Lit(deviceFrame)}";
+            UpdatePreview(deviceFrame);
+        });
+
+    private void OnAnimationFrame(byte[] deviceFrame)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            RenderInfo = $"animation frame={_animPlayer.CurrentIndex} playing={_animPlayer.IsPlaying} interval={_animPlayer.DeviceIntervalMs}ms";
             UpdatePreview(deviceFrame);
         });
 
     private void OnStatusChanged(DeviceWorkerSnapshot s)
-    {
-        Dispatcher.UIThread.Post(() =>
+        => Dispatcher.UIThread.Post(() =>
         {
-            DeviceAvailable = s.DeviceAvailable;
+            bool was = _deviceAvailable;
+            _deviceAvailable = s.DeviceAvailable;
+            if (!s.DeviceAvailable && was) _unavailableSince = DateTime.UtcNow;
+            if (s.DeviceAvailable) _unavailableSince = null;
+            UpdateConnection();
             DevicePath = s.DevicePath;
-            StatusText = s.DeviceAvailable ? "Matrix900 connected"
-                : (s.Running ? "Searching for Matrix900…" : "Stopped");
-            if (!string.IsNullOrEmpty(s.LastDisplayError)) ErrorText = s.LastDisplayError;
+            if (!string.IsNullOrEmpty(s.LastDisplayError)) LastError = s.LastDisplayError;
             DetailStats =
                 $"Uploads {s.SuccessfulUploads}   Dupes skipped {s.DuplicateFramesSkipped}   " +
                 $"Failed {s.FrameTransactionsFailed}   Pending {s.PendingCommands}" +
                 (s.MultipleDeviceWarning is { } w ? $"\n{w}" : "");
         });
+
+    private static int Lit(byte[] f)
+    {
+        int lit = 0;
+        for (int i = 0; i < f.Length; i += 3) if (f[i] != 0 || f[i + 1] != 0 || f[i + 2] != 0) lit++;
+        return lit;
     }
 
-    private unsafe void UpdatePreview(byte[] deviceFrame)
+    private void UpdatePreview(byte[] deviceFrame)
     {
-        int w = Matrix900.MatrixWidth, h = Matrix900.MatrixHeight;
-        // A fresh bitmap each frame guarantees the Image re-uploads its texture
-        // (mutating one WriteableBitmap in place is cached and never repaints).
-        var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96),
-            PixelFormat.Bgra8888, AlphaFormat.Opaque);
-        using (var fb = wb.Lock())
-        {
-            byte* basePtr = (byte*)fb.Address;
-            int stride = fb.RowBytes;
-            for (int y = 0; y < h; y++)
-            {
-                byte* rowPtr = basePtr + y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    int src = (y * w + x) * 3;
-                    byte* px = rowPtr + x * 4;
-                    px[0] = deviceFrame[src + 2]; // B
-                    px[1] = deviceFrame[src + 1]; // G
-                    px[2] = deviceFrame[src];     // R
-                    px[3] = 255;
-                }
-            }
-        }
-        // Do not Dispose the previous bitmap here: Avalonia's render thread may
-        // still be drawing it, and disposing in-use bitmaps caused random blank/
-        // flicker frames. Let the GC reclaim the small (90x10) bitmaps.
-        PreviewBitmap = wb;
+        PreviewLeft = FramePreview.ToBitmap(deviceFrame, 0, Matrix900.FirstSegmentColumns);
+        PreviewRight = FramePreview.ToBitmap(deviceFrame, Matrix900.FirstSegmentColumns,
+            Matrix900.MatrixWidth - Matrix900.FirstSegmentColumns);
+    }
+
+    // ---- helpers ------------------------------------------------------------------
+
+    private static DispatcherTimer Debounce(int ms, Action action)
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        t.Tick += (_, _) => { t.Stop(); action(); };
+        return t;
+    }
+
+    private bool TrySend(Action action)
+    {
+        try { action(); return true; }
+        catch (Exception ex) { LastError = ex.Message; return false; }
+    }
+
+    private static bool IsElevated()
+    {
+        try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
+        catch { return false; }
     }
 
     public void Shutdown()
     {
+        _tick.Stop();
+        _applyDebounce.Stop();
+        _saveDebounce.Stop();
+        if (_brightnessDebounce.IsEnabled) { _brightnessDebounce.Stop(); SendBrightness(); }
+        SaveSettings();
         try { _animPlayer.Dispose(); } catch { }
         try { _runner.Dispose(); } catch { }
         try { _worker.StatusChanged -= OnStatusChanged; _worker.Stop(); } catch { }

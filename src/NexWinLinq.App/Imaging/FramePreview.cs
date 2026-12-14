@@ -14,9 +14,12 @@ public static class FramePreview
     /// in place is cached and never repaints). The small (90×10) bitmaps are left
     /// for the GC — disposing one still in use by the render thread caused flicker.
     /// </summary>
-    public static unsafe WriteableBitmap ToBitmap(byte[] deviceFrame)
+    public static WriteableBitmap ToBitmap(byte[] deviceFrame) => ToBitmap(deviceFrame, 0, Matrix900.MatrixWidth);
+
+    /// <summary>A bitmap of columns <paramref name="firstColumn"/> … +<paramref name="columns"/> of one device frame.</summary>
+    public static unsafe WriteableBitmap ToBitmap(byte[] deviceFrame, int firstColumn, int columns)
     {
-        int w = Matrix900.MatrixWidth, h = Matrix900.MatrixHeight;
+        int w = columns, h = Matrix900.MatrixHeight;
         var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96),
             PixelFormat.Bgra8888, AlphaFormat.Opaque);
         using (var fb = wb.Lock())
@@ -28,7 +31,7 @@ public static class FramePreview
                 byte* rowPtr = basePtr + y * stride;
                 for (int x = 0; x < w; x++)
                 {
-                    int src = (y * w + x) * 3;
+                    int src = (y * Matrix900.MatrixWidth + firstColumn + x) * 3;
                     byte* px = rowPtr + x * 4;
                     px[0] = deviceFrame[src + 2]; // B
                     px[1] = deviceFrame[src + 1]; // G

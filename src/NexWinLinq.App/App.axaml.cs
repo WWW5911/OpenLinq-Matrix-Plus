@@ -40,6 +40,7 @@ public partial class App : Application
             catch { _metrics = NullSystemMetricsProvider.Instance; }
 
             _vm = new MainViewModel(_metrics);
+            _vm.ExitRequested += ExitApp;        // e.g. relaunched itself with administrator rights
             if (RestoreSessionOnStart && SessionStore.TryLoad() is { } session)
                 _vm.RestoreSession(session);   // continue exactly where the background runner was
 

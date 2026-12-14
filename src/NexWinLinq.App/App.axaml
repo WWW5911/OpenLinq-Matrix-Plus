@@ -3,17 +3,23 @@
              x:Class="NexWinLinq.App.App"
              RequestedThemeVariant="Dark">
   <Application.Styles>
-    <FluentTheme />
+    <!-- Fluent's own accent (sliders, toggles, radios, check boxes) in sakura pink instead of Windows blue. -->
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#E06A98" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
 
     <!-- Accent (sakura) buttons -->
-    <Style Selector="Button.accent">
+    <Style Selector="Button.sakura">
       <Setter Property="Background" Value="{DynamicResource SakuraAccentBrush}" />
       <Setter Property="Foreground" Value="#2A0E1C" />
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="CornerRadius" Value="8" />
       <Setter Property="Padding" Value="14,7" />
     </Style>
-    <Style Selector="Button.accent:pointerover /template/ ContentPresenter">
+    <Style Selector="Button.sakura:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource SakuraAccentHoverBrush}" />
       <Setter Property="Foreground" Value="#2A0E1C" />
     </Style>
