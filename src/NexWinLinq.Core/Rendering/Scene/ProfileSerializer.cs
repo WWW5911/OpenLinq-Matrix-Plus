@@ -120,6 +120,7 @@ public static class ProfileSerializer
                 {
                     ["type"] = "date",
                     ["format"] = DateFmt(d.Format),
+                    ["weekdayLanguage"] = d.WeekdayLanguage == WeekdayLanguage.German ? "german" : "english",
                     ["timeZone"] = d.TimeZone,
                     ["color"] = d.Color,
                     ["horizontalAlignment"] = HAlign(d.HorizontalAlignment),
@@ -304,6 +305,9 @@ public static class ProfileSerializer
             "date" => new DateSettings
             {
                 Format = ParseDateFmt(GetString(o, "format", required: false, where)),
+                // Absent in NexTuxLinq files and older saves, which always meant German.
+                WeekdayLanguage = GetString(o, "weekdayLanguage", required: false, where) == "english"
+                    ? WeekdayLanguage.English : WeekdayLanguage.German,
                 TimeZone = GetString(o, "timeZone", required: false, where) ?? "local",
                 Color = GetString(o, "color", required: false, where) ?? "#FFFFFF",
                 HorizontalAlignment = ParseHAlign(GetString(o, "horizontalAlignment", required: false, where)),

@@ -22,6 +22,11 @@ public static class WidgetRenderers
     private const string ClockCharacters = "0123456789:";
     private static readonly string[] GermanWeekdayAbbreviations =
         { "MO.", "DI.", "MI.", "DO.", "FR.", "SA.", "SO." };
+    private static readonly string[] EnglishWeekdayAbbreviations =
+        { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+
+    private static string[] Weekdays(WeekdayLanguage language)
+        => language == WeekdayLanguage.German ? GermanWeekdayAbbreviations : EnglishWeekdayAbbreviations;
 
     public static void Render(RegionSurface surface, WidgetSettings settings, RenderContext context)
     {
@@ -118,7 +123,7 @@ public static class WidgetRenderers
 
     // ---- date -------------------------------------------------------------
 
-    public static string FormatDate(DateTime value, DateFormat format)
+    public static string FormatDate(DateTime value, DateFormat format, WeekdayLanguage language = WeekdayLanguage.English)
     {
         string dayMonth = $"{value.Day:D2}.{value.Month:D2}.";
         return format switch
@@ -126,17 +131,17 @@ public static class WidgetRenderers
             DateFormat.DayMonthFullYear => $"{dayMonth}{value.Year:D4}",
             DateFormat.DayMonthShortYear => $"{dayMonth}{value.Year % 100:D2}",
             DateFormat.DayMonth => dayMonth,
-            DateFormat.WeekdayDayMonth => $"{GermanWeekdayAbbreviations[PythonWeekday(value)]} {dayMonth}",
+            DateFormat.WeekdayDayMonth => $"{Weekdays(language)[PythonWeekday(value)]} {dayMonth}",
             _ => throw new NotSupportedException("date format unavailable"),
         };
     }
 
-    private static string[] DateCandidates(DateFormat format) => format switch
+    private static string[] DateCandidates(DateFormat format, WeekdayLanguage language) => format switch
     {
         DateFormat.DayMonthFullYear => new[] { "88.88.8888" },
         DateFormat.DayMonthShortYear => new[] { "88.88.88" },
         DateFormat.DayMonth => new[] { "88.88." },
-        DateFormat.WeekdayDayMonth => GermanWeekdayAbbreviations.Select(w => $"{w} 88.88.").ToArray(),
+        DateFormat.WeekdayDayMonth => Weekdays(language).Select(w => $"{w} 88.88.").ToArray(),
         _ => throw new NotSupportedException("date format unavailable"),
     };
 
@@ -144,8 +149,8 @@ public static class WidgetRenderers
     {
         var registry = BuiltinFonts.Registry;
         DateTime value = ResolveWallClock(context.WallClock, s.TimeZone);
-        string text = FormatDate(value, s.Format);
-        var candidates = DateCandidates(s.Format);
+        string text = FormatDate(value, s.Format, s.WeekdayLanguage);
+        var candidates = DateCandidates(s.Format, s.WeekdayLanguage);
         var required = new HashSet<char>("0123456789");
         foreach (var cand in candidates) foreach (var c in cand) required.Add(c);
         bool requireWidth = s.Overflow == TextOverflow.Error;

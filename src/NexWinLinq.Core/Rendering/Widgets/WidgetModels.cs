@@ -14,6 +14,9 @@ public enum TextOverflow { Error, Truncate, Clip }
 public enum ClockFormat { Hour12, Hour24 }
 public enum DateFormat { DayMonthFullYear, DayMonthShortYear, DayMonth, WeekdayDayMonth }
 
+/// <summary>Weekday abbreviations for <see cref="DateFormat.WeekdayDayMonth"/>: MON… or the original MO.…</summary>
+public enum WeekdayLanguage { English, German }
+
 /// <summary>Base type for strictly-typed widget settings. Port of WidgetSettings union.</summary>
 public abstract record WidgetSettings
 {
@@ -54,6 +57,7 @@ public sealed record DateSettings : WidgetSettings
 {
     public override WidgetType Type => WidgetType.Date;
     public DateFormat Format { get; init; } = DateFormat.DayMonthFullYear;
+    public WeekdayLanguage WeekdayLanguage { get; init; } = WeekdayLanguage.English;
     public string TimeZone { get; init; } = "local";
     public string Color { get; init; } = "#FFFFFF";
     public HorizontalAlignment HorizontalAlignment { get; init; } = HorizontalAlignment.Center;

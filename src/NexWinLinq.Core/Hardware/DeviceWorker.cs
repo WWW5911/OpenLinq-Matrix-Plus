@@ -27,6 +27,7 @@ public sealed class DeviceWorker : IDisposable
     private readonly Func<IReadOnlyList<Matrix900DeviceHandle>> _discover;
     private readonly object _lock = new();
     private readonly ManualResetEventSlim _stopEvent = new(false);
+    private readonly ManualResetEventSlim _retryNow = new(false);
 
     private Thread? _thread;
     private string _lifecycle = "new"; // new | starting | running | stopping | stopped
@@ -110,6 +111,9 @@ public sealed class DeviceWorker : IDisposable
         Publish();
     }
 
+    /// <summary>Skip the current reconnect back-off and look for the device immediately.</summary>
+    public void RetryNow() => _retryNow.Set();
+
     public void Stop(TimeSpan? timeout = null)
     {
         Thread? thread;
@@ -130,6 +134,7 @@ public sealed class DeviceWorker : IDisposable
     {
         try { Stop(); } catch { /* best effort */ }
         _stopEvent.Dispose();
+        _retryNow.Dispose();
     }
 
     // ---- worker thread ----------------------------------------------------
@@ -392,7 +397,12 @@ public sealed class DeviceWorker : IDisposable
     private int WaitAfterFailure(int retryIndex)
     {
         var delay = ReconnectDelays[Math.Min(retryIndex, ReconnectDelays.Length - 1)];
-        _stopEvent.Wait(delay);
+        int signaled = WaitHandle.WaitAny(new[] { _stopEvent.WaitHandle, _retryNow.WaitHandle }, delay);
+        if (signaled == 1)
+        {
+            _retryNow.Reset();
+            return 0;                       // asked to retry: start the back-off over
+        }
         return retryIndex + 1;
     }
 
