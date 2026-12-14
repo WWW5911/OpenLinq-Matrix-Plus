@@ -2,7 +2,6 @@ using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
-using NexWinLinq.Core.Rendering.Widgets;
 using NexWinLinq.Core.Runtime;
 using NexWinLinq.Platform.Windows;
 
@@ -10,9 +9,10 @@ namespace NexWinLinq.Background;
 
 /// <summary>
 /// Entry point of the lightweight background mode (<c>NexWinLinq.exe --background</c>).
-/// It keeps the panel showing the saved session — a scene or an animation — with
-/// only the Core engine and a Win32 tray icon loaded, so it runs at a fraction of
-/// the GUI's memory. Clicking the tray icon hands the panel back to the GUI.
+/// It keeps the strip showing what the person chose — read from the same
+/// settings the GUI writes — with only the Core engine and a Win32 tray icon
+/// loaded, so it runs at a fraction of the GUI's memory. The tray menu can switch
+/// scenes without opening the window; clicking the icon hands back to the GUI.
 /// </summary>
 public static class BackgroundHost
 {
@@ -31,11 +31,14 @@ public static class BackgroundHost
     {
         private enum ExitReason { None, OpenGui, Handoff, Exit }
 
-        private const int CmdStatus = 100, CmdOpen = 1, CmdTogglePause = 2, CmdExit = 3;
+        private const int CmdStatus = 100, CmdOpen = 1, CmdTogglePause = 2, CmdExit = 3, CmdSwitchBase = 200;
         private const int ExternalHandoff = 1;
 
         private readonly Mutex _mutex;
-        private readonly SessionState _session;
+        private readonly SessionState? _session;          // read once: where the GUI left off
+        private readonly IReadOnlyList<SceneEntry> _entries;
+        private AppSettings _settings;
+        private ProfileConfigV2? _customProfile;          // a designer layout carried over from the GUI
         private DeviceWorker? _worker;
         private SceneRunner? _scene;
         private AnimationPlayer? _player;
@@ -48,10 +51,11 @@ public static class BackgroundHost
         public Runner(Mutex mutex)
         {
             _mutex = mutex;
-            _session = SessionStore.TryLoad() ?? new SessionState
-            {
-                Mode = SessionMode.Profile, Label = "Clock", Profile = ScenePresets.Clock(),
-            };
+            _settings = AppSettingsStore.Load();
+            _session = SessionStore.TryLoad();
+            _entries = SceneCatalog.BuiltInEntries();
+            if (_session is { Mode: SessionMode.Profile, Label: SessionState.CustomDesignLabel, Profile: { } custom })
+                _customProfile = custom;
         }
 
         public int Run()
@@ -65,8 +69,8 @@ public static class BackgroundHost
                     onLeftClick: () => Finish(ExitReason.OpenGui),
                     onExternal: code => { if (code == ExternalHandoff) Finish(ExitReason.Handoff); },
                     onSessionEnding: () => StopPanel());
-                _tray.ShowBalloon("NexWinLinq 已在背景運行",
-                    "面板持續播放中。點擊右下角的櫻花圖示可重新開啟視窗。");
+                _tray.ShowBalloon("NexWinLinq 在這裡繼續運行",
+                    "燈條會繼續顯示。點右下角的櫻花圖示可以打開視窗；看不到圖示的話，按工作列上的 ^ 展開。");
 
                 // A GUI started elsewhere sets this event to ask for the panel back.
                 wait = ThreadPool.RegisterWaitForSingleObject(handoff,
@@ -101,31 +105,61 @@ public static class BackgroundHost
         {
             _worker = new DeviceWorker();
             _worker.Start();
-            if (_session.Brightness is int b)
+            if ((_settings.Brightness ?? _session?.Brightness) is int b)
             {
                 try { _worker.SetBrightness(b); } catch { /* invalid value: leave the panel as is */ }
             }
+            ShowCurrent(continueFromSession: true);
+        }
 
-            if (_session.Mode == SessionMode.Animation && _session.Animation is { } a && TryLoad(a) is { } animation)
+        /// <summary>Put the current selection (or a carried-over design) on the strip.</summary>
+        private void ShowCurrent(bool continueFromSession)
+        {
+            StopPlayback();
+            var sel = _settings.Scene;
+
+            if (_customProfile is null && sel.Kind == SceneKind.Animation && TryLoad(sel) is { } animation)
             {
-                _player = new AnimationPlayer(_worker)
+                int frame = 0;
+                bool paused = false;
+                if (continueFromSession && _session?.Animation is { } a && SameFile(a.Path, sel.Path))
                 {
-                    DeviceIntervalMs = AnimationPlayer.IntervalForFps(Math.Clamp(a.Fps, 0, 5)),
-                };
-                _player.Play(animation, toDevice: true, startIndex: a.FrameIndex);
-                if (a.Paused) _player.Pause();
+                    frame = a.FrameIndex;
+                    paused = a.Paused;
+                }
+                double fps = Math.Clamp(sel.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+                _player = new AnimationPlayer(_worker!) { DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps) };
+                _player.Play(animation, toDevice: true, startIndex: frame);
+                if (paused) _player.Pause();
                 return;
             }
 
-            var profile = _session.Profile ?? ScenePresets.Clock();
-            if (UsesMetrics(profile))
+            var profile = _customProfile ?? SceneCatalog.Build(sel, _settings.WeekdayLanguage) ?? ScenePresets.Clock();
+            if (SceneCatalog.UsesMetrics(profile) && _metrics is NullSystemMetricsProvider)
             {
-                // Sensor library is only loaded when a widget actually needs it.
+                // The sensor library is only loaded once a widget actually needs it.
                 try { _metrics = new WindowsSystemMetricsProvider(); } catch { }
             }
-            _scene = new SceneRunner(_worker, _metrics);
+            _scene = new SceneRunner(_worker!, _metrics);
             try { _scene.SetProfile(profile); }
             catch { _scene.SetProfile(ScenePresets.Clock()); }
+        }
+
+        private void StopPlayback()
+        {
+            try { _player?.Dispose(); } catch { }
+            try { _scene?.Dispose(); } catch { }
+            _player = null;
+            _scene = null;
+        }
+
+        private void SwitchTo(SceneEntry entry)
+        {
+            _customProfile = null;
+            _settings = _settings with { Scene = _settings.Scene with { Kind = entry.Kind, Path = entry.Path } };
+            try { AppSettingsStore.Save(_settings); } catch { }   // the GUI opens on the same choice
+            ShowCurrent(continueFromSession: false);
+            _tray?.SetTooltip(Tooltip());
         }
 
         private void StopPanel()
@@ -133,35 +167,55 @@ public static class BackgroundHost
             if (_stopped) return;
             _stopped = true;
             try { SessionStore.Save(CaptureSession()); } catch { }
-            try { _player?.Dispose(); } catch { }
-            try { _scene?.Dispose(); } catch { }
+            StopPlayback();
             try { _worker?.Dispose(); } catch { }       // stops the worker thread and closes the HID handle
             try { _metrics.Dispose(); } catch { }
         }
 
         private SessionState CaptureSession()
         {
-            if (_player is not null && _session.Animation is { } a)
-                return _session with
+            var sel = _settings.Scene;
+            int? brightness = _settings.Brightness ?? _session?.Brightness;
+            if (_player is not null && sel.Path is not null)
+            {
+                return new SessionState
                 {
-                    Animation = a with { FrameIndex = _player.CurrentIndex, Paused = _player.IsPaused },
+                    Mode = SessionMode.Animation,
+                    Label = CurrentTitle(),
+                    Brightness = brightness,
+                    Profile = SceneCatalog.Clock(sel.Clock),
+                    Animation = new AnimationSession
+                    {
+                        Path = sel.Path,
+                        Fps = sel.AnimationFps,
+                        Mirror = sel.AnimationMirror,
+                        Paused = _player.IsPaused,
+                        FrameIndex = _player.CurrentIndex,
+                    },
                 };
-            return _session;
+            }
+            return new SessionState
+            {
+                Mode = SessionMode.Profile,
+                Label = _customProfile is not null ? SessionState.CustomDesignLabel : CurrentTitle(),
+                Brightness = brightness,
+                Profile = _customProfile ?? SceneCatalog.Build(sel, _settings.WeekdayLanguage) ?? ScenePresets.Clock(),
+            };
         }
 
-        private static FrameAnimation? TryLoad(AnimationSession a)
+        private static FrameAnimation? TryLoad(SceneSelection sel)
         {
             try
             {
-                if (!File.Exists(a.Path)) return null;
-                var animation = FrameAnimationLoader.Load(File.ReadAllText(a.Path));
-                return a.Mirror ? animation.MirroredHorizontally() : animation;
+                if (sel.Path is null || !File.Exists(sel.Path)) return null;
+                var animation = FrameAnimationLoader.Load(File.ReadAllText(sel.Path));
+                return sel.AnimationMirror ? animation.MirroredHorizontally() : animation;
             }
             catch { return null; }
         }
 
-        private static bool UsesMetrics(ProfileConfigV2 profile)
-            => profile.Regions.Any(r => r.Enabled && r.Widget.Settings is SystemMetricSettings or MetricBarSettings);
+        private static bool SameFile(string? a, string? b)
+            => string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
 
         // ---- tray -------------------------------------------------------------
 
@@ -174,6 +228,11 @@ public static class BackgroundHost
 
         private void OnCommand(int id)
         {
+            if (id >= CmdSwitchBase && id < CmdSwitchBase + _entries.Count)
+            {
+                SwitchTo(_entries[id - CmdSwitchBase]);
+                return;
+            }
             switch (id)
             {
                 case CmdOpen: Finish(ExitReason.OpenGui); break;
@@ -195,26 +254,30 @@ public static class BackgroundHost
             };
             if (_player is not null)
                 items.Add(new(CmdTogglePause, _player.IsPaused ? "繼續播放動畫" : "暫停動畫"));
+
+            var choices = _entries.Select((e, i) => new TrayMenuItem(CmdSwitchBase + i, e.Title,
+                Checked: _customProfile is null && SceneCatalog.Matches(e, _settings.Scene))).ToList();
+            items.Add(new TrayMenuItem(0, "換成其他畫面", Children: choices));
+
             items.Add(TrayMenuItem.Separator);
             items.Add(new(CmdExit, "完全退出"));
             return items;
         }
 
+        private string CurrentTitle()
+        {
+            if (_customProfile is not null) return SessionState.CustomDesignLabel;
+            return _entries.FirstOrDefault(e => SceneCatalog.Matches(e, _settings.Scene))?.Title ?? "畫面";
+        }
+
         private string StatusLine()
         {
-            if (_player is not null && _session.Animation is { } a)
-                return $"動畫：{Label()} · {a.Fps:0.0} fps{(_player.IsPaused ? "（暫停）" : "")}";
-            return $"場景：{Label()}";
+            if (_player is not null)
+                return $"正在顯示：{CurrentTitle()} · 每秒 {_settings.Scene.AnimationFps:0.0} 張{(_player.IsPaused ? "（暫停）" : "")}";
+            return $"正在顯示：{CurrentTitle()}";
         }
 
         private string Tooltip() => $"NexWinLinq · 背景運行\n{StatusLine()}";
-
-        private string Label()
-        {
-            if (_player is not null && _session.Animation is { } a)
-                return Path.GetFileNameWithoutExtension(a.Path);
-            return string.IsNullOrWhiteSpace(_session.Label) ? "場景" : _session.Label!;
-        }
     }
 }
 

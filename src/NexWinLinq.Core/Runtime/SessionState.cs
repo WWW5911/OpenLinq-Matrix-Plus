@@ -26,6 +26,9 @@ public sealed record SessionState
 {
     public const int CurrentVersion = 1;
 
+    /// <summary>Label of a session showing a layout from the designer (not one of the cards).</summary>
+    public const string CustomDesignLabel = "自訂設計";
+
     public SessionMode Mode { get; init; } = SessionMode.Profile;
 
     /// <summary>A short human label (e.g. "Clock", a file name) for the tray tooltip.</summary>

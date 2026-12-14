@@ -67,9 +67,51 @@ public sealed record SceneSelection
     public bool AnimationMirror { get; init; }
 }
 
+/// <summary>One thing a person can pick: a built-in scene, a bundled animation, or (later) a saved design.</summary>
+public sealed record SceneEntry(SceneKind Kind, string Title, string Subtitle, string? Path = null);
+
 /// <summary>Builds the panel scene for each built-in kind. The same code runs in the GUI and the tray runner.</summary>
 public static class SceneCatalog
 {
+    /// <summary>Where bundled animations ship, next to the executable.</summary>
+    public static string BundledAnimationsFolder { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "Animations");
+
+    /// <summary>
+    /// The built-in choices in display order — the main screen's cards and the tray's
+    /// "換成其他畫面" menu are both made from this list, so they always agree.
+    /// </summary>
+    public static IReadOnlyList<SceneEntry> BuiltInEntries(string? animationsFolder = null)
+    {
+        animationsFolder ??= BundledAnimationsFolder;
+        var entries = new List<SceneEntry>
+        {
+            new(SceneKind.Clock, "時鐘", "顯示目前時間"),
+            new(SceneKind.Date, "日期", "顯示今天日期"),
+            new(SceneKind.Text, "文字", "輸入一段英文字"),
+            new(SceneKind.Solid, "純色", "整條燈一個顏色"),
+            new(SceneKind.Metrics, "系統監控", "CPU、GPU、記憶體"),
+        };
+        if (Directory.Exists(animationsFolder))
+            foreach (var file in Directory.GetFiles(animationsFolder, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                entries.Add(new SceneEntry(SceneKind.Animation, AnimationTitle(file), "動畫", file));
+        entries.Add(new SceneEntry(SceneKind.Blank, "全黑", "關掉燈條畫面"));
+        return entries;
+    }
+
+    /// <summary>A friendly name for an animation file.</summary>
+    public static string AnimationTitle(string file)
+    {
+        string stem = System.IO.Path.GetFileNameWithoutExtension(file);
+        return stem.Equals("sakura_frames", StringComparison.OrdinalIgnoreCase) ? "櫻花動畫" : stem;
+    }
+
+    /// <summary>True when an entry is the one a selection refers to (files matched by name, so a moved build still finds them).</summary>
+    public static bool Matches(SceneEntry entry, SceneSelection selection)
+        => entry.Kind == selection.Kind
+           && (entry.Path is null
+               || string.Equals(System.IO.Path.GetFileName(entry.Path), System.IO.Path.GetFileName(selection.Path),
+                   StringComparison.OrdinalIgnoreCase));
+
     public const string DefaultColor = "#F2A3C3";
     public const double RainbowSpeed = 0.3;
     public const int MaxMetrics = 2;

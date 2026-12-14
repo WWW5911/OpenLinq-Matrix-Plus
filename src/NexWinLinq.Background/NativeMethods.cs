@@ -24,7 +24,7 @@ internal static class NativeMethods
     public const uint NIIF_INFO = 0x1, NIIF_NOSOUND = 0x10;
 
     // ---- menus ------------------------------------------------------------
-    public const uint MF_STRING = 0x0, MF_GRAYED = 0x1, MF_SEPARATOR = 0x800;
+    public const uint MF_STRING = 0x0, MF_GRAYED = 0x1, MF_CHECKED = 0x8, MF_POPUP = 0x10, MF_SEPARATOR = 0x800;
     public const uint TPM_RIGHTBUTTON = 0x2, TPM_RETURNCMD = 0x100, TPM_NONOTIFY = 0x80;
 
     public const int SM_CXSMICON = 49;

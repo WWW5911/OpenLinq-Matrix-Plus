@@ -3,11 +3,12 @@ using static NexWinLinq.Background.NativeMethods;
 
 namespace NexWinLinq.Background;
 
-/// <summary>One entry in the tray's right-click menu.</summary>
-public sealed record TrayMenuItem(int Id, string Text, bool Enabled = true)
+/// <summary>One entry in the tray's right-click menu; with <see cref="Children"/> it opens a submenu.</summary>
+public sealed record TrayMenuItem(int Id, string Text, bool Enabled = true, bool Checked = false,
+    IReadOnlyList<TrayMenuItem>? Children = null)
 {
     public static readonly TrayMenuItem Separator = new(0, "");
-    public bool IsSeparator => Id == 0 && Text.Length == 0;
+    public bool IsSeparator => Id == 0 && Text.Length == 0 && Children is null;
 }
 
 /// <summary>
@@ -145,11 +146,7 @@ internal sealed class TrayWindow : IDisposable
         IntPtr menu = CreatePopupMenu();
         try
         {
-            foreach (var item in _menu())
-            {
-                if (item.IsSeparator) AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-                else AppendMenu(menu, MF_STRING | (item.Enabled ? 0 : MF_GRAYED), (UIntPtr)(uint)item.Id, item.Text);
-            }
+            Fill(menu, _menu());
             GetCursorPos(out var pt);
             SetForegroundWindow(_hwnd);   // required so the menu closes when clicking elsewhere
             int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY,
@@ -157,7 +154,29 @@ internal sealed class TrayWindow : IDisposable
             PostMessage(_hwnd, WM_NULL, IntPtr.Zero, IntPtr.Zero);
             if (command != 0) _onCommand(command);
         }
-        finally { DestroyMenu(menu); }
+        finally { DestroyMenu(menu); }   // also destroys attached submenus
+    }
+
+    private static void Fill(IntPtr menu, IReadOnlyList<TrayMenuItem> items)
+    {
+        foreach (var item in items)
+        {
+            if (item.IsSeparator)
+            {
+                AppendMenu(menu, MF_SEPARATOR, UIntPtr.Zero, null);
+            }
+            else if (item.Children is { } children)
+            {
+                IntPtr sub = CreatePopupMenu();
+                Fill(sub, children);
+                AppendMenu(menu, MF_POPUP | (item.Enabled ? 0 : MF_GRAYED), (UIntPtr)(ulong)sub, item.Text);
+            }
+            else
+            {
+                uint flags = MF_STRING | (item.Enabled ? 0 : MF_GRAYED) | (item.Checked ? MF_CHECKED : 0);
+                AppendMenu(menu, flags, (UIntPtr)(uint)item.Id, item.Text);
+            }
+        }
     }
 
     // ---- icon -------------------------------------------------------------
