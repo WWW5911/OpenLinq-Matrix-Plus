@@ -492,9 +492,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private double _animationFps = 1.0;
     [ObservableProperty] private bool _animationMirror;
 
-    public double MaxAnimationFps => _settings.MaxAnimationFps;
+    public double MinAnimationFps => SceneCatalog.MinAnimationFps;
+    public double MaxAnimationFps => SceneCatalog.MaxAnimationFps;
     public string PlayPauseLabel => AnimationPlaying ? "暫停（停在目前畫面）" : "繼續播放";
-    public string AnimationSpeedText => $"每秒 {AnimationFps:0.0} 張 · {(AnimationFps <= 2.0 ? "穩定" : "可能偶爾卡住")}";
+    public string AnimationSpeedText => AnimationFps <= 0
+        ? "每秒 0 張 · 停在目前的畫面"
+        : $"每秒 {AnimationFps:0.0} 張 · {(AnimationFps <= SceneCatalog.StableAnimationFps ? "穩定" : "可能偶爾卡住")}";
 
     partial void OnAnimationPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseLabel));
 
@@ -658,7 +661,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
         PauseRunnerForAnimation();
-        double fps = Math.Clamp(_selection.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+        double fps = SceneCatalog.ClampAnimationFps(_selection.AnimationFps);
         _animPlayer.DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps);
         int frame = _animPlayer.IsPlaying || _animPlayer.IsPaused ? _animPlayer.CurrentIndex : startFrame;
         bool keepPaused = _animPlayer.IsPaused || startPaused;
@@ -733,7 +736,7 @@ public partial class MainViewModel : ObservableObject
             MetricCpuTemp = s.Metrics.Metrics.Contains(MetricKind.CpuTemp);
             MetricGpuTemp = s.Metrics.Metrics.Contains(MetricKind.GpuTemp);
             MetricMemory = s.Metrics.Metrics.Contains(MetricKind.MemoryUsed);
-            AnimationFps = Math.Clamp(s.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+            AnimationFps = SceneCatalog.ClampAnimationFps(s.AnimationFps);
             AnimationMirror = s.AnimationMirror;
         }
         finally { _loading = false; }
@@ -919,8 +922,6 @@ public partial class MainViewModel : ObservableObject
     public void UpdateSettings(AppSettings settings)
     {
         _settings = settings with { Scene = _selection, Brightness = _settings.Brightness };
-        OnPropertyChanged(nameof(MaxAnimationFps));
-        if (AnimationFps > _settings.MaxAnimationFps) AnimationFps = _settings.MaxAnimationFps;
         RefreshDateSamples();
         ApplySelection();
         SaveSettings();

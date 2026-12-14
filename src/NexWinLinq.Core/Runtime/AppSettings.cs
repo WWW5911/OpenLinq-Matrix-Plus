@@ -17,9 +17,6 @@ public sealed record AppSettings
 
     public WeekdayLanguage WeekdayLanguage { get; init; } = WeekdayLanguage.English;
 
-    /// <summary>Upper bound of the animation speed slider; above ~2 fps the panel can stall.</summary>
-    public double MaxAnimationFps { get; init; } = 2.0;
-
     /// <summary>Last brightness the person set (1–100), or null if never touched.</summary>
     public int? Brightness { get; init; }
 

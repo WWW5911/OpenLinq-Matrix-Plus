@@ -127,7 +127,7 @@ public static class BackgroundHost
                     frame = a.FrameIndex;
                     paused = a.Paused;
                 }
-                double fps = Math.Clamp(sel.AnimationFps, 0.1, Math.Max(0.1, _settings.MaxAnimationFps));
+                double fps = SceneCatalog.ClampAnimationFps(sel.AnimationFps);
                 _player = new AnimationPlayer(_worker!) { DeviceIntervalMs = AnimationPlayer.IntervalForFps(fps) };
                 _player.Play(animation, toDevice: true, startIndex: frame);
                 if (paused) _player.Pause();

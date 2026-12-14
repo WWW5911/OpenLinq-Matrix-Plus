@@ -9,12 +9,6 @@ using NexWinLinq.Core.Runtime;
 
 namespace NexWinLinq.App.ViewModels;
 
-/// <summary>One choice of the animation speed limit.</summary>
-public sealed record FpsOption(double Value, string Label)
-{
-    public override string ToString() => Label;
-}
-
 /// <summary>
 /// The settings window. Every change takes effect immediately (like the main
 /// screen), by handing a new <see cref="AppSettings"/> to the owner.
@@ -44,7 +38,6 @@ public partial class SettingsViewModel : ObservableObject
         CloseExit = settings.CloseAction == CloseAction.Exit;
         WeekdayEnglish = settings.WeekdayLanguage == WeekdayLanguage.English;
         WeekdayGerman = settings.WeekdayLanguage == WeekdayLanguage.German;
-        SelectedFps = FpsOptions.OrderBy(o => Math.Abs(o.Value - settings.MaxAnimationFps)).First();
         _loading = false;
     }
 
@@ -67,17 +60,6 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnWeekdayEnglishChanged(bool value) { if (value) Push(); }
     partial void OnWeekdayGermanChanged(bool value) { if (value) Push(); }
-
-    public IReadOnlyList<FpsOption> FpsOptions { get; } = new[]
-    {
-        new FpsOption(2.0, "每秒 2 張（建議）"),
-        new FpsOption(3.0, "每秒 3 張"),
-        new FpsOption(5.0, "每秒 5 張（燈條可能卡住）"),
-    };
-
-    [ObservableProperty] private FpsOption? _selectedFps;
-
-    partial void OnSelectedFpsChanged(FpsOption? value) => Push();
 
     // ---- 系統監控 --------------------------------------------------------------
 
@@ -113,7 +95,6 @@ public partial class SettingsViewModel : ObservableObject
             StartWithWindows = StartWithWindows,
             CloseAction = CloseBackground ? CloseAction.Background : CloseExit ? CloseAction.Exit : CloseAction.Ask,
             WeekdayLanguage = WeekdayGerman ? WeekdayLanguage.German : WeekdayLanguage.English,
-            MaxAnimationFps = SelectedFps?.Value ?? _settings.MaxAnimationFps,
         };
         _onChanged(_settings);
     }

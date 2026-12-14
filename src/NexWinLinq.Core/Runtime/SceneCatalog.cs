@@ -129,6 +129,16 @@ public static class SceneCatalog
                    StringComparison.OrdinalIgnoreCase));
 
     public const string DefaultColor = "#F2A3C3";
+
+    /// <summary>
+    /// Animation speed range on the strip, in frames per second. 0 holds the current
+    /// frame; above about 2 the panel may occasionally stall on a frame.
+    /// </summary>
+    public const double MinAnimationFps = 0.0;
+    public const double MaxAnimationFps = 4.5;
+    public const double StableAnimationFps = 2.0;
+
+    public static double ClampAnimationFps(double fps) => Math.Clamp(fps, MinAnimationFps, MaxAnimationFps);
     public const double RainbowSpeed = 0.3;
     public const int MaxMetrics = 2;
 

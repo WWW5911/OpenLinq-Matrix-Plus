@@ -61,11 +61,6 @@
             <RadioButton GroupName="weekday" Content="英文：MON TUE WED" IsChecked="{Binding WeekdayEnglish}" />
             <RadioButton GroupName="weekday" Content="德文：MO. DI. MI.（舊版的寫法）" IsChecked="{Binding WeekdayGerman}" />
           </StackPanel>
-          <StackPanel Spacing="6">
-            <TextBlock Text="動畫最快速度" Classes="label" />
-            <ComboBox ItemsSource="{Binding FpsOptions}" SelectedItem="{Binding SelectedFps}" MinWidth="240" />
-            <TextBlock Text="燈條每次換一整張畫面都需要一點時間，太快時會停在同一張。" Classes="muted" />
-          </StackPanel>
         </StackPanel>
       </Border>
 

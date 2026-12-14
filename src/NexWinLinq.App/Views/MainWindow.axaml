@@ -357,11 +357,11 @@
                         Content="{Binding PlayPauseLabel}" Command="{Binding TogglePlayCommand}" />
                 <StackPanel Spacing="4">
                   <TextBlock Text="播放速度" Classes="label" />
-                  <Slider Minimum="0.5" Maximum="{Binding MaxAnimationFps}" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                  <Slider Minimum="{Binding MinAnimationFps}" Maximum="{Binding MaxAnimationFps}" TickFrequency="0.1" IsSnapToTickEnabled="True"
                           Value="{Binding AnimationFps}" />
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="慢（最穩定）" Classes="muted" />
-                    <TextBlock Grid.Column="1" Text="快" Classes="muted" />
+                    <TextBlock Text="0（停住）" Classes="muted" />
+                    <TextBlock Grid.Column="1" Text="4.5（最快）" Classes="muted" />
                   </Grid>
                   <TextBlock Text="{Binding AnimationSpeedText}" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </StackPanel>

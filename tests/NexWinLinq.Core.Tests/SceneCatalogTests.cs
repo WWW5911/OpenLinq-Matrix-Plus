@@ -150,6 +150,15 @@ public class SceneCatalogTests
     public void Rainbow_SetsTheEffect()
         => Assert.IsType<ForegroundRainbowEffect>(SceneCatalog.Clock(new ClockChoice { Rainbow = true }).Effect);
 
+    [Theory]
+    [InlineData(-1.0, 0.0)]
+    [InlineData(0.0, 0.0)]      // 0 holds the current frame
+    [InlineData(1.5, 1.5)]
+    [InlineData(4.5, 4.5)]
+    [InlineData(5.0, 4.5)]      // 5 fps stalled the panel in practice
+    public void AnimationSpeed_IsClampedTo0Through4_5(double asked, double expected)
+        => Assert.Equal(expected, SceneCatalog.ClampAnimationFps(asked), 6);
+
     [Fact]
     public void Animation_IsNotAScene()
         => Assert.Null(SceneCatalog.Build(new SceneSelection { Kind = SceneKind.Animation, Path = "x.json" }));
