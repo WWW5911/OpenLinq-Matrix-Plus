@@ -1,3 +1,4 @@
+using NexWinLinq.Core;
 using System.Runtime.InteropServices;
 using static NexWinLinq.Background.NativeMethods;
 
@@ -20,7 +21,7 @@ internal sealed class TrayWindow : IDisposable
 {
     private const uint WM_TRAY = WM_APP + 1;
     private const uint WM_EXTERNAL = WM_APP + 2;
-    private const string ClassName = "NexWinLinq.BackgroundRunner.Tray";
+    private const string ClassName = AppInfo.Id + ".BackgroundRunner.Tray";
 
     private readonly WndProc _wndProc;   // held so the GC cannot collect the callback
     private readonly IntPtr _hInstance;
@@ -60,7 +61,7 @@ internal sealed class TrayWindow : IDisposable
 
         // A never-shown top-level window: unlike message-only windows it can take
         // the foreground, which TrackPopupMenu needs to dismiss correctly.
-        _hwnd = CreateWindowEx(0, ClassName, "NexWinLinq background", 0, 0, 0, 0, 0,
+        _hwnd = CreateWindowEx(0, ClassName, AppInfo.Name + " background", 0, 0, 0, 0, 0,
             IntPtr.Zero, IntPtr.Zero, _hInstance, IntPtr.Zero);
         if (_hwnd == IntPtr.Zero)
             throw new InvalidOperationException($"CreateWindowEx failed ({Marshal.GetLastWin32Error()}).");

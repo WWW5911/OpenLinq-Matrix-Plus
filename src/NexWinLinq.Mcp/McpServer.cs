@@ -12,7 +12,7 @@ namespace NexWinLinq.Mcp;
 /// </summary>
 public sealed class McpServer
 {
-    public const string ServerName = "nexwinlinq";
+    public const string ServerName = "openlinq-matrix-plus";
     public const string ServerVersion = "0.1.0";
     private const string DefaultProtocolVersion = "2024-11-05";
 
@@ -25,7 +25,7 @@ public sealed class McpServer
         using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
         await using var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = false };
 
-        Log("NexWinLinq MCP server ready (stdio).");
+        Log("OpenLinq Matrix Plus MCP server ready (stdio).");
         while (!ct.IsCancellationRequested)
         {
             string? line = await stdin.ReadLineAsync(ct).ConfigureAwait(false);
@@ -148,5 +148,5 @@ public sealed class McpServer
         await stdout.FlushAsync().ConfigureAwait(false);
     }
 
-    internal static void Log(string message) => Console.Error.WriteLine($"[nexwinlinq-mcp] {message}");
+    internal static void Log(string message) => Console.Error.WriteLine($"[openlinq-mcp] {message}");
 }

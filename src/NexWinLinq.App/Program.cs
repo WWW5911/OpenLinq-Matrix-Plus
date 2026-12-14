@@ -9,7 +9,7 @@ using NexWinLinq.App.Views;
 using NexWinLinq.Background;
 using NexWinLinq.Core.Metrics;
 
-// NexWinLinq is a Windows application (Win32 tray, Windows sensors).
+// OpenLinq Matrix Plus is a Windows application (Win32 tray, Windows sensors).
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows")]
 
 namespace NexWinLinq.App;
@@ -177,7 +177,7 @@ internal static class Program
     private static int ExportIcon(string[] args)
     {
         int i = Array.IndexOf(args, "--export-icon");
-        string path = i + 1 < args.Length ? args[i + 1] : "nexwinlinq.ico";
+        string path = i + 1 < args.Length ? args[i + 1] : "openlinq.ico";
         BlossomIconFactory.WriteIcoFile(path);
         Console.Error.WriteLine($"[export-icon] wrote {path}");
         return 0;

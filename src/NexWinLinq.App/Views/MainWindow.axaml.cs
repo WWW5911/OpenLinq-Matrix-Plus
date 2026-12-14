@@ -1,3 +1,4 @@
+using NexWinLinq.Core;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -12,7 +13,7 @@ namespace NexWinLinq.App.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly FilePickerFileType NexWinLinqFile = new("NexWinLinq 畫面或動畫") { Patterns = new[] { "*.json" } };
+    private static readonly FilePickerFileType NexWinLinqFile = new($"{AppInfo.Name} 畫面或動畫") { Patterns = new[] { "*.json" } };
 
     private StudioWindow? _studio;
 

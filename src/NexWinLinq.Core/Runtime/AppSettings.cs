@@ -33,9 +33,7 @@ public static class AppSettingsStore
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "NexWinLinq", "settings.json");
+    public static string DefaultPath => Path.Combine(AppInfo.DataDirectory, "settings.json");
 
     public static string Serialize(AppSettings settings) => JsonSerializer.Serialize(settings, Options);
 

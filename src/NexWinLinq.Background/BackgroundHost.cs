@@ -1,3 +1,4 @@
+using NexWinLinq.Core;
 using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering.Animation;
@@ -8,7 +9,7 @@ using NexWinLinq.Platform.Windows;
 namespace NexWinLinq.Background;
 
 /// <summary>
-/// Entry point of the lightweight background mode (<c>NexWinLinq.exe --background</c>).
+/// Entry point of the lightweight background mode (<c>OpenLinqMatrixPlus.exe --background</c>).
 /// It keeps the strip showing what the person chose — read from the same
 /// settings the GUI writes — with only the Core engine and a Win32 tray icon
 /// loaded, so it runs at a fraction of the GUI's memory. The tray menu can switch
@@ -69,7 +70,7 @@ public static class BackgroundHost
                     onLeftClick: () => Finish(ExitReason.OpenGui),
                     onExternal: code => { if (code == ExternalHandoff) Finish(ExitReason.Handoff); },
                     onSessionEnding: () => StopPanel());
-                _tray.ShowBalloon("NexWinLinq 在這裡繼續運行",
+                _tray.ShowBalloon($"{AppInfo.Name} 在這裡繼續運行",
                     "燈條會繼續顯示。點右下角的櫻花圖示可以打開視窗；看不到圖示的話，按工作列上的 ^ 展開。");
 
                 // A GUI started elsewhere sets this event to ask for the panel back.
@@ -250,7 +251,7 @@ public static class BackgroundHost
             {
                 new(CmdStatus, StatusLine(), Enabled: false),
                 TrayMenuItem.Separator,
-                new(CmdOpen, "開啟 NexWinLinq"),
+                new(CmdOpen, $"開啟 {AppInfo.Name}"),
             };
             if (_player is not null)
                 items.Add(new(CmdTogglePause, _player.IsPaused ? "繼續播放動畫" : "暫停動畫"));
@@ -278,7 +279,7 @@ public static class BackgroundHost
             return $"正在顯示：{CurrentTitle()}";
         }
 
-        private string Tooltip() => $"NexWinLinq · 背景運行\n{StatusLine()}";
+        private string Tooltip() => $"{AppInfo.Name} · 背景運行\n{StatusLine()}";
     }
 }
 

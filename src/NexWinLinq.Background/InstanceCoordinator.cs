@@ -1,3 +1,4 @@
+using NexWinLinq.Core;
 using System.Diagnostics;
 
 namespace NexWinLinq.Background;
@@ -13,8 +14,8 @@ namespace NexWinLinq.Background;
 /// </summary>
 public static class InstanceCoordinator
 {
-    public const string RunnerMutexName = @"Local\NexWinLinq.BackgroundRunner";
-    public const string HandoffEventName = @"Local\NexWinLinq.BackgroundRunner.Handoff";
+    public const string RunnerMutexName = "Local\\" + AppInfo.Id + ".BackgroundRunner";
+    public const string HandoffEventName = "Local\\" + AppInfo.Id + ".BackgroundRunner.Handoff";
 
     /// <summary>
     /// GUI side: if a background runner is active, ask it to hand over and wait
@@ -83,7 +84,10 @@ public static class SelfLauncher
 public static class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "NexWinLinq";
+    private const string ValueName = AppInfo.Name;
+
+    /// <summary>Run-entry name used before the rename; removed whenever the entry is applied.</summary>
+    private const string LegacyValueName = "NexWinLinq";
 
     public static bool IsRegistered()
     {
@@ -101,6 +105,8 @@ public static class StartupRegistration
         try
         {
             using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
+            if (key.GetValue(LegacyValueName) is not null)
+                key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
             if (enabled)
             {
                 string? command = SelfLauncher.CommandLine(BackgroundHost.Argument);

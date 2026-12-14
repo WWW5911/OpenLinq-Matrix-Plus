@@ -48,9 +48,7 @@ public static class SessionStore
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    public static string DefaultPath { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "NexWinLinq", "session.json");
+    public static string DefaultPath => System.IO.Path.Combine(AppInfo.DataDirectory, "session.json");
 
     public static string Serialize(SessionState state)
     {

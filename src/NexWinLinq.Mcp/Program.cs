@@ -6,7 +6,7 @@ using NexWinLinq.Platform.Windows;
 // Diagnostics go to stderr; stdout is reserved for the MCP protocol stream.
 if (args.Contains("--help") || args.Contains("-h"))
 {
-    Console.Error.WriteLine("nexwinlinq-mcp — Model Context Protocol server for the Phanteks Matrix900.");
+    Console.Error.WriteLine("openlinq-mcp (OpenLinq Matrix Plus) — Model Context Protocol server for the Phanteks Matrix900.");
     Console.Error.WriteLine("Speaks newline-delimited JSON-RPC 2.0 over stdio. Point an MCP client at this executable.");
     Console.Error.WriteLine("  --list-tools   Print the advertised tool names and exit.");
     return 0;

@@ -41,7 +41,7 @@ public static class WidgetRenderers
             case MetricBarSettings s: RenderMetricBar(surface, s, context); return;
             case BuiltInIconSettings s: RenderBuiltInIcon(surface, s); return;
             default:
-                throw new NotSupportedException($"Widget '{settings.Type}' is not yet implemented in NexWinLinq.");
+                throw new NotSupportedException($"Widget '{settings.Type}' is not yet implemented in {AppInfo.Name}.");
         }
     }
 

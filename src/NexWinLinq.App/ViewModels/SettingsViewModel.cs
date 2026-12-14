@@ -1,3 +1,4 @@
+using NexWinLinq.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -83,7 +84,7 @@ public partial class SettingsViewModel : ObservableObject
     // ---- 關於 ----------------------------------------------------------------
 
     public string Version { get; } =
-        $"NexWinLinq {Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?"}";
+        $"{AppInfo.Name} {Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "?"}";
 
     // ---- push -----------------------------------------------------------------
 

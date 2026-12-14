@@ -5,7 +5,7 @@ using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
 
-// NexWinLinq hardware probe / CLI (flow-controlled upload, matching the official app).
+// OpenLinq Matrix Plus hardware probe / CLI (flow-controlled upload, matching the official app).
 //
 //   (no args) / verify   Non-destructive: encodings + compositor self-test + device list.
 //   detect               List connected Matrix900 devices.

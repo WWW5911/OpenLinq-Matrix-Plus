@@ -1,6 +1,6 @@
-# NexWinLinq MCP server
+# OpenLinq Matrix Plus MCP server
 
-`nexwinlinq-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+`openlinq-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
 server that lets an AI assistant (e.g. Claude) drive the Phanteks Matrix900
 panel directly. It speaks newline-delimited JSON-RPC 2.0 over **stdio**.
 
@@ -8,8 +8,8 @@ panel directly. It speaks newline-delimited JSON-RPC 2.0 over **stdio**.
 
 ```sh
 dotnet build src/NexWinLinq.Mcp -c Release
-# the executable is   src/NexWinLinq.Mcp/bin/Release/net9.0/nexwinlinq-mcp.exe
-nexwinlinq-mcp --list-tools     # inspect the advertised tools
+# the executable is   src/NexWinLinq.Mcp/bin/Release/net9.0/openlinq-mcp.exe
+openlinq-mcp --list-tools     # inspect the advertised tools
 ```
 
 The server owns the device through the same `DisplayController` the GUI uses.
@@ -23,8 +23,8 @@ Claude Desktop (`claude_desktop_config.json`) or any MCP client:
 ```json
 {
   "mcpServers": {
-    "nexwinlinq": {
-      "command": "C:\\path\\to\\nexwinlinq-mcp.exe"
+    "openlinq-matrix-plus": {
+      "command": "C:\\path\\to\\openlinq-mcp.exe"
     }
   }
 }

@@ -7,7 +7,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>NexWinLinq.Mcp</RootNamespace>
-    <AssemblyName>nexwinlinq-mcp</AssemblyName>
+    <AssemblyName>openlinq-mcp</AssemblyName>
+    <Product>OpenLinq Matrix Plus</Product>
+    <AssemblyTitle>OpenLinq Matrix Plus MCP server</AssemblyTitle>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 

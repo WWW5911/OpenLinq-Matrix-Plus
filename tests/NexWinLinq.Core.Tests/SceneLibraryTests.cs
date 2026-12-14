@@ -56,7 +56,7 @@ public sealed class SceneLibraryTests : IDisposable
     public void Import_RejectsFilesThatAreNeither_WithAPlainMessage()
     {
         var ex = Assert.Throws<SceneLibrary.ImportException>(() => _library.Import(WriteSource("notes.json", """{ "hello": 1 }""")));
-        Assert.Contains("不是 NexWinLinq", ex.Message);
+        Assert.Contains("不是 OpenLinq Matrix Plus", ex.Message);
     }
 
     [Fact]

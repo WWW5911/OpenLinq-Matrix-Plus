@@ -1,10 +1,14 @@
-# NexWinLinq
+# OpenLinq Matrix Plus
 
 Windows control software for the **Phanteks Matrix900** 90×10 RGB display, built
 with **.NET 9 + Avalonia**. A port of the Linux `NexTuxLinq` project, with a
 八重櫻 (yae-zakura) themed GUI, full renderer, a free-layout editor, system
 monitoring, portable JSON profiles, and an MCP server so an AI can drive the
 panel.
+
+Settings, the last scene and 我的畫面 are kept in `%LOCALAPPDATA%\OpenLinqMatrixPlus`
+(moved over automatically from the earlier `NexWinLinq` folder). The source
+projects and namespaces keep their original `NexWinLinq.*` names.
 
 ## Projects
 
@@ -14,7 +18,7 @@ panel.
 | `src/NexWinLinq.Platform.Windows` | System metrics (LibreHardwareMonitor + OS). |
 | `src/NexWinLinq.App` | Avalonia GUI (繁體中文): main screen, 設計工作室, settings; also the `--background` tray mode. |
 | `src/NexWinLinq.Background` | The lightweight tray runner (Win32 tray, no UI framework, ~10 MB). |
-| `src/NexWinLinq.Mcp` | `nexwinlinq-mcp`, a stdio MCP server exposing the panel to an AI. |
+| `src/NexWinLinq.Mcp` | `openlinq-mcp`, a stdio MCP server exposing the panel to an AI. |
 | `tools/NexWinLinq.Probe` | Safe hardware CLI (`detect`, `brightness`, `color`, `text`, `blank`). |
 | `tests/NexWinLinq.Core.Tests` | xUnit tests (serializer, widgets, scenes, library, sessions). |
 
@@ -24,6 +28,7 @@ panel.
 dotnet build NexWinLinq.sln -c Release
 dotnet run --project src/NexWinLinq.App         # the GUI
 dotnet test tests/NexWinLinq.Core.Tests          # tests
+# the program is   src/NexWinLinq.App/bin/Release/net9.0/OpenLinqMatrixPlus.exe
 dotnet run --project src/NexWinLinq.App -- --selftest   # headless view-tree smoke test
 dotnet run --project src/NexWinLinq.App -- --screenshot shots   # render every screen off-screen to PNGs
 ```

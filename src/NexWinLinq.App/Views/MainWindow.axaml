@@ -6,7 +6,7 @@
         x:Class="NexWinLinq.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Width="1180" Height="880" MinWidth="940" MinHeight="660"
-        Title="NexWinLinq · 機殼燈條控制"
+        Title="OpenLinq Matrix Plus · 機殼燈條控制"
         Background="{DynamicResource WindowBackgroundBrush}">
 
   <Window.Resources>
@@ -121,7 +121,7 @@
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
           <ctl:BlossomIcon Width="40" Height="40" />
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="NexWinLinq" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="OpenLinq Matrix Plus" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock Text="機殼燈條控制" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
           </StackPanel>
         </StackPanel>

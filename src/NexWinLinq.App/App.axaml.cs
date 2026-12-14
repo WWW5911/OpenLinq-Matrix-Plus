@@ -91,7 +91,7 @@ public partial class App : Application
 
     /// <summary>
     /// Run in the background: save what the panel is showing, release the device,
-    /// start the lightweight tray runner (NexWinLinq.exe --background) and exit
+    /// start the lightweight tray runner (OpenLinqMatrixPlus.exe --background) and exit
     /// this full-UI process. The runner carries on from the saved session.
     /// </summary>
     private void HandOffToBackground()

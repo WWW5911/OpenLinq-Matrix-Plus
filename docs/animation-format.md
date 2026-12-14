@@ -1,6 +1,6 @@
 # Per-pixel animation format
 
-Besides widget profiles, NexWinLinq can import a **per-pixel animation**: a
+Besides widget profiles, OpenLinq Matrix Plus can import a **per-pixel animation**: a
 sequence of fully-painted 90×10 frames. Use it for authored/custom animations
 (the kind an AI or an art tool produces) rather than live widgets.
 

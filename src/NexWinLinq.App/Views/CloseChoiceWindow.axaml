@@ -5,7 +5,7 @@
         Width="440" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Title="關閉 NexWinLinq"
+        Title="關閉 OpenLinq Matrix Plus"
         Background="{DynamicResource WindowBackgroundBrush}">
   <Border Padding="24">
     <StackPanel Spacing="16">

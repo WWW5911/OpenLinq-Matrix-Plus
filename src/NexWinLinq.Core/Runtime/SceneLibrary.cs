@@ -14,8 +14,7 @@ public sealed class SceneLibrary
     public const string DesignSubtitle = "我的設計";
     public const string AnimationSubtitle = "我的動畫";
 
-    public static string DefaultFolder { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexWinLinq", "Library");
+    public static string DefaultFolder => Path.Combine(AppInfo.DataDirectory, "Library");
 
     public SceneLibrary(string? folder = null) => Folder = folder ?? DefaultFolder;
 
@@ -61,7 +60,7 @@ public sealed class SceneLibrary
         try { text = File.ReadAllText(sourcePath); }
         catch { throw new ImportException("讀不到這個檔案。"); }
 
-        var kind = Detect(text) ?? throw new ImportException("這個檔案不是 NexWinLinq 的畫面或動畫。");
+        var kind = Detect(text) ?? throw new ImportException($"這個檔案不是 {AppInfo.Name} 的畫面或動畫。");
         try
         {
             if (kind == SceneKind.Animation) FrameAnimationLoader.Load(text);
