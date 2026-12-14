@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The lightweight background runner. It must NOT reference Avalonia (or any UI
+    framework): this library is what runs when the app is in the tray, and keeping
+    the UI stack out of it is what keeps the background footprint around 50 MB.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>NexWinLinq.Background</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NexWinLinq.Core\NexWinLinq.Core.csproj" />
+    <ProjectReference Include="..\NexWinLinq.Platform.Windows\NexWinLinq.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>
