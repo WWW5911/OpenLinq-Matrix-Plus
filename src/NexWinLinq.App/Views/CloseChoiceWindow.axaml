@@ -2,30 +2,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctl="using:NexWinLinq.App.Controls"
         x:Class="NexWinLinq.App.Views.CloseChoiceWindow"
-        Width="400" SizeToContent="Height"
+        Width="440" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
         Title="關閉 NexWinLinq"
         Background="{DynamicResource WindowBackgroundBrush}">
-  <Border Padding="22">
+  <Border Padding="24">
     <StackPanel Spacing="16">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <ctl:BlossomIcon Width="30" Height="30" />
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="關閉 NexWinLinq" FontSize="16" FontWeight="SemiBold"
-                     Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="要完全關閉，還是縮到工作列右下角繼續在背景運行？"
-                     Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" />
-        </StackPanel>
+        <ctl:BlossomIcon Width="32" Height="32" VerticalAlignment="Top" />
+        <TextBlock Text="要讓燈條繼續顯示嗎？" FontSize="18" FontWeight="Bold"
+                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
       </StackPanel>
 
-      <TextBlock Text="背景運行會關閉此視窗，改由輕量的背景程式（約 50 MB）接手，面板會從目前的畫面繼續播放。點擊工作列右下角的櫻花圖示即可重新開啟。"
-                 Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap" />
+      <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Foreground="{DynamicResource TextPrimaryBrush}"
+                 Text="縮到右下角後，視窗會關閉，但燈條會繼續顯示目前的畫面，而且幾乎不佔電腦資源（約 10 MB）。點右下角的櫻花圖示就能再打開。" />
+
+      <CheckBox Name="RememberBox" IsChecked="True" Content="記住我的選擇（可以在「設定」修改）"
+                Foreground="{DynamicResource TextSecondaryBrush}" />
 
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Classes="ghost" Content="取消" Click="OnCancel" />
         <Button Classes="ghost" Content="完全關閉" Click="OnFullyClose" />
-        <Button Classes="sakura" Content="背景運行" Click="OnBackground" />
+        <Button Classes="sakura" Content="縮到右下角" Click="OnBackground" IsDefault="True" />
       </StackPanel>
     </StackPanel>
   </Border>

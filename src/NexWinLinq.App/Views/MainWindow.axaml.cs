@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using NexWinLinq.App.ViewModels;
+using NexWinLinq.Background;
 
 namespace NexWinLinq.App.Views;
 
@@ -12,7 +13,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is MainViewModel vm) vm.DesignerRequested += () => OpenDesigner(vm);
+            if (DataContext is not MainViewModel vm) return;
+            vm.DesignerRequested += () => OpenDesigner(vm);
+            vm.SettingsRequested += () => OpenSettings(vm);
         };
     }
 
@@ -27,5 +30,19 @@ public partial class MainWindow : Window
         _designer = new EditorWindow(vm.CreateDesigner());
         _designer.Closed += (_, _) => _designer = null;
         _designer.Show(this);
+    }
+
+    private void OpenSettings(MainViewModel vm)
+    {
+        var settings = new SettingsViewModel(
+            vm.Settings,
+            onChanged: s =>
+            {
+                vm.UpdateSettings(s);
+                StartupRegistration.Apply(s.StartWithWindows);
+            },
+            restartAsAdmin: () => vm.RestartAsAdminCommand.Execute(null),
+            isElevated: vm.IsElevatedProcess);
+        _ = new SettingsWindow(settings).ShowDialog(this);
     }
 }

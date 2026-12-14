@@ -85,6 +85,19 @@ internal static class Program
             // No device in the sandbox: after a few seconds the not-found guidance appears.
             System.Threading.Thread.Sleep(4500);
             Capture("NotFound");
+
+            // The other windows a beginner meets.
+            void CaptureWindow(Avalonia.Controls.Window w, string name)
+            {
+                w.Show();
+                for (int k = 0; k < 8; k++) { System.Threading.Thread.Sleep(60); Dispatcher.UIThread.RunJobs(); }
+                string file = System.IO.Path.Combine(folder, $"{++n:D2}-{name}.png");
+                w.CaptureRenderedFrame()?.Save(file);
+                Console.Error.WriteLine($"[screenshot] {file}");
+                w.Close();
+            }
+            CaptureWindow(new SettingsWindow(new SettingsViewModel(vm.Settings, _ => { }, () => { }, vm.IsElevatedProcess)), "Settings");
+            CaptureWindow(new CloseChoiceWindow(), "CloseDialog");
             window.Close();
         }
         finally { vm.Shutdown(); }

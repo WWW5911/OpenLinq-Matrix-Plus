@@ -1,0 +1,90 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NexWinLinq.App.ViewModels"
+        x:Class="NexWinLinq.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Width="560" Height="680" MinWidth="460" MinHeight="460"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Title="設定"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SakuraCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource SakuraAccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="22" Spacing="14">
+      <TextBlock Text="設定" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+      <TextBlock Text="改了就立刻生效。" Classes="muted" />
+
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Text="一般" Classes="section" />
+          <StackPanel Spacing="2">
+            <ToggleSwitch IsChecked="{Binding StartWithWindows}" Content="開機時自動在背景執行" OnContent="開" OffContent="關" />
+            <TextBlock Text="重開機後，燈條會自動恢復上次的畫面，不用打開視窗。" Classes="muted" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="關閉視窗時" Classes="label" />
+            <RadioButton GroupName="close" Content="每次問我" IsChecked="{Binding CloseAsk}" />
+            <RadioButton GroupName="close" Content="縮到右下角，燈條繼續顯示（建議）" IsChecked="{Binding CloseBackground}" />
+            <RadioButton GroupName="close" Content="完全關閉程式" IsChecked="{Binding CloseExit}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Text="燈條" Classes="section" />
+          <StackPanel Spacing="6">
+            <TextBlock Text="星期的寫法（日期畫面）" Classes="label" />
+            <RadioButton GroupName="weekday" Content="英文：MON TUE WED" IsChecked="{Binding WeekdayEnglish}" />
+            <RadioButton GroupName="weekday" Content="德文：MO. DI. MI.（舊版的寫法）" IsChecked="{Binding WeekdayGerman}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="動畫最快速度" Classes="label" />
+            <ComboBox ItemsSource="{Binding FpsOptions}" SelectedItem="{Binding SelectedFps}" MinWidth="240" />
+            <TextBlock Text="燈條每次換一整張畫面都需要一點時間，太快時會停在同一張。" Classes="muted" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="系統監控" Classes="section" />
+          <TextBlock Text="{Binding AdminStatus}" Classes="muted" />
+          <Button Classes="ghost" Content="用系統管理員身分重新開啟" Command="{Binding RestartAsAdminCommand}"
+                  IsVisible="{Binding CanElevate}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Text="關於" Classes="section" />
+          <TextBlock Text="{Binding Version}" Classes="label" />
+          <TextBlock Text="Phanteks Matrix900 燈條的 Windows 控制程式。除錯資訊在主畫面最下方。" Classes="muted" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

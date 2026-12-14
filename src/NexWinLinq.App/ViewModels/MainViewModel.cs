@@ -30,7 +30,6 @@ namespace NexWinLinq.App.ViewModels;
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
-    private static readonly string AnimationsFolder = Path.Combine(AppContext.BaseDirectory, "Animations");
     private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#8FE3A8"));
     private static readonly IBrush Amber = new SolidColorBrush(Color.Parse("#F7D77A"));
     private static readonly IBrush GreenBg = new SolidColorBrush(Color.Parse("#1F3A2A"));
@@ -130,34 +129,15 @@ public partial class MainViewModel : ObservableObject
 
     private void BuildCards()
     {
-        Cards.Add(new SceneCardViewModel(SceneKind.Clock, "時鐘", "顯示目前時間"));
-        Cards.Add(new SceneCardViewModel(SceneKind.Date, "日期", "顯示今天日期"));
-        Cards.Add(new SceneCardViewModel(SceneKind.Text, "文字", "輸入一段英文字"));
-        Cards.Add(new SceneCardViewModel(SceneKind.Solid, "純色", "整條燈一個顏色"));
-        Cards.Add(new SceneCardViewModel(SceneKind.Metrics, "系統監控", "CPU、GPU、記憶體"));
-        if (Directory.Exists(AnimationsFolder))
-            foreach (var file in Directory.GetFiles(AnimationsFolder, "*.json").OrderBy(f => f))
-                Cards.Add(new SceneCardViewModel(SceneKind.Animation, AnimationName(file), "動畫", file));
-        Cards.Add(new SceneCardViewModel(SceneKind.Blank, "全黑", "關掉燈條畫面"));
+        foreach (var entry in SceneCatalog.BuiltInEntries())
+            Cards.Add(new SceneCardViewModel(entry.Kind, entry.Title, entry.Subtitle, entry.Path));
         Cards.Add(new SceneCardViewModel(SceneKind.Design, "自己設計一個", "", isAddCard: true));
         foreach (var card in Cards) RenderThumbnail(card);
     }
 
-    private static string AnimationName(string file)
-        => Path.GetFileNameWithoutExtension(file).Equals("sakura_frames", StringComparison.OrdinalIgnoreCase)
-            ? "櫻花動畫" : Path.GetFileNameWithoutExtension(file);
-
     private SceneCardViewModel? FindCard(SceneSelection s)
-    {
-        if (s.Kind == SceneKind.Animation)
-        {
-            string? name = s.Path is null ? null : Path.GetFileName(s.Path);
-            return Cards.FirstOrDefault(c => c.Kind == SceneKind.Animation && c.Path is not null
-                && (string.Equals(c.Path, s.Path, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(Path.GetFileName(c.Path), name, StringComparison.OrdinalIgnoreCase)));
-        }
-        return Cards.FirstOrDefault(c => c.IsSceneCard && c.Kind == s.Kind && c.Kind != SceneKind.Design);
-    }
+        => Cards.FirstOrDefault(c => c.IsSceneCard
+            && SceneCatalog.Matches(new SceneEntry(c.Kind, c.Title, c.Subtitle, c.Path), s));
 
     [RelayCommand]
     private void SelectCard(SceneCardViewModel? card)
@@ -683,6 +663,16 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    // ---- settings window --------------------------------------------------------------
+
+    /// <summary>Raised when the person opens 設定 (the View shows the settings window).</summary>
+    public event Action? SettingsRequested;
+
+    [RelayCommand]
+    private void OpenSettings() => SettingsRequested?.Invoke();
+
+    public bool IsElevatedProcess => !ShowAdminHint;
+
     // ---- designer -------------------------------------------------------------------
 
     [RelayCommand]
@@ -697,7 +687,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var c in Cards) c.IsSelected = false;
         SelectedCard = null;
         SelectedKind = null;
-        PreviewTitle = "自訂設計";
+        PreviewTitle = SessionState.CustomDesignLabel;
         ApplySelection();
     }
 
@@ -706,7 +696,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Capture what the panel is showing so the background runner can carry on from it.</summary>
     public SessionState CaptureSession()
     {
-        string label = SelectedCard?.Title ?? "自訂設計";
+        string label = SelectedCard?.Title ?? SessionState.CustomDesignLabel;
         if (_customProfile is null && _selection.Kind == SceneKind.Animation && _selection.Path is not null)
         {
             return new SessionState
@@ -744,7 +734,7 @@ public partial class MainViewModel : ObservableObject
             StopAnimation();
             ApplySelection(a.FrameIndex, a.Paused);
         }
-        else if (session.Mode == SessionMode.Profile && session.Label == "自訂設計" && session.Profile is not null)
+        else if (session.Mode == SessionMode.Profile && session.Label == SessionState.CustomDesignLabel && session.Profile is not null)
         {
             ApplyDesign(session.Profile);
         }

@@ -44,6 +44,9 @@ public partial class App : Application
             if (RestoreSessionOnStart && SessionStore.TryLoad() is { } session)
                 _vm.RestoreSession(session);   // continue exactly where the background runner was
 
+            // Keep the sign-in entry pointing at this executable (or remove it), per the setting.
+            StartupRegistration.Apply(_vm.Settings.StartWithWindows);
+
             _window = new MainWindow { DataContext = _vm, Icon = AppIcon.CreateBlossom() };
             _window.Closing += OnWindowClosing;
             desktop.MainWindow = _window;
@@ -61,8 +64,24 @@ public partial class App : Application
 
     private async Task PromptCloseAsync()
     {
-        if (_window is null) return;
-        switch (await CloseChoiceWindow.ShowAsync(_window))
+        if (_window is null || _vm is null) return;
+
+        // A remembered choice: act on it without asking again.
+        switch (_vm.Settings.CloseAction)
+        {
+            case CloseAction.Background: HandOffToBackground(); return;
+            case CloseAction.Exit: ExitApp(); return;
+        }
+
+        var decision = await CloseChoiceWindow.ShowAsync(_window);
+        if (decision.Choice != CloseChoice.Cancel && decision.Remember)
+        {
+            _vm.UpdateSettings(_vm.Settings with
+            {
+                CloseAction = decision.Choice == CloseChoice.Background ? CloseAction.Background : CloseAction.Exit,
+            });
+        }
+        switch (decision.Choice)
         {
             case CloseChoice.FullyClose: ExitApp(); break;
             case CloseChoice.Background: HandOffToBackground(); break;
@@ -89,6 +108,8 @@ public partial class App : Application
     {
         if (_exiting) return;
         _exiting = true;
+        // Saved so a sign-in start (or the next handoff) resumes exactly this.
+        try { if (_vm is not null) SessionStore.Save(_vm.CaptureSession()); } catch { }
         CleanUp();
         _desktop?.Shutdown();
     }
