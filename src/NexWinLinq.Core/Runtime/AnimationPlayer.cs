@@ -34,6 +34,10 @@ public sealed class AnimationPlayer : IDisposable
     /// </summary>
     public int DeviceIntervalMs { get; set; } = 1000;
 
+    /// <summary>Timer interval (ms) for a device render rate. 0 fps means "hold": a very long interval.</summary>
+    public static int IntervalForFps(double fps)
+        => fps > 0 ? Math.Max(1, (int)Math.Round(1000.0 / fps)) : 60_000;
+
     public AnimationPlayer(DeviceWorker worker)
     {
         _worker = worker;
@@ -48,7 +52,10 @@ public sealed class AnimationPlayer : IDisposable
     /// <summary>True when playback is held on the current frame (paused, not stopped).</summary>
     public bool IsPaused { get; private set; }
 
-    public void Play(FrameAnimation animation, bool toDevice)
+    /// <summary>Index of the frame currently shown (or held, when paused).</summary>
+    public int CurrentIndex { get { lock (_gate) return _index; } }
+
+    public void Play(FrameAnimation animation, bool toDevice, int startIndex = 0)
     {
         if (animation.Count == 0) return;
         int interval;
@@ -56,7 +63,7 @@ public sealed class AnimationPlayer : IDisposable
         {
             _animation = animation;
             _toDevice = toDevice;
-            _index = 0;
+            _index = ((startIndex % animation.Count) + animation.Count) % animation.Count;
             IsPlaying = true;
             IsPaused = false;
             // When driving the panel, step at the device-safe cadence (every frame
