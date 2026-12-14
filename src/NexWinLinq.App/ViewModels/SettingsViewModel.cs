@@ -26,11 +26,15 @@ public partial class SettingsViewModel : ObservableObject
     private AppSettings _settings;
     private readonly bool _loading;
 
-    public SettingsViewModel(AppSettings settings, Action<AppSettings> onChanged, Action restartAsAdmin, bool isElevated)
+    private readonly Action? _openLibraryFolder;
+
+    public SettingsViewModel(AppSettings settings, Action<AppSettings> onChanged, Action restartAsAdmin, bool isElevated,
+        Action? openLibraryFolder = null)
     {
         _settings = settings;
         _onChanged = onChanged;
         _restartAsAdmin = restartAsAdmin;
+        _openLibraryFolder = openLibraryFolder;
         IsElevated = isElevated;
 
         _loading = true;
@@ -86,6 +90,13 @@ public partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void RestartAsAdmin() => _restartAsAdmin();
+
+    // ---- 我的畫面 ----------------------------------------------------------------
+
+    public bool CanOpenLibrary => _openLibraryFolder is not null;
+
+    [RelayCommand]
+    private void OpenLibraryFolder() => _openLibraryFolder?.Invoke();
 
     // ---- 關於 ----------------------------------------------------------------
 

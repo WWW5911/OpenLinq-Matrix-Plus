@@ -86,6 +86,17 @@ internal static class Program
             System.Threading.Thread.Sleep(4500);
             Capture("NotFound");
 
+            // 我的畫面: import a design (the sandbox library is an empty temp folder), then ask to delete it.
+            string design = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "CPU 與 GPU.json");
+            System.IO.File.WriteAllText(design, Core.Rendering.Scene.ProfileSerializer.Serialize(
+                Core.Runtime.SceneCatalog.Metrics(new Core.Runtime.MetricsChoice())));
+            vm.RequestOpenPath = () => System.Threading.Tasks.Task.FromResult<string?>(design);
+            vm.ImportCommand.Execute(null);
+            Capture("Library-imported");
+            vm.DeleteCommand.Execute(null);
+            Capture("Library-confirm-delete");
+            Console.Error.WriteLine($"    cards: {string.Join(", ", vm.Cards.Select(c => c.Title))}");
+
             // The other windows a beginner meets.
             void CaptureWindow(Avalonia.Controls.Window w, string name)
             {

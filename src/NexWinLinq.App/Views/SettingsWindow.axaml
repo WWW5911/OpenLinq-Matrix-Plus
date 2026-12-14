@@ -78,6 +78,14 @@
         </StackPanel>
       </Border>
 
+      <Border Classes="card" IsVisible="{Binding CanOpenLibrary}">
+        <StackPanel Spacing="10">
+          <TextBlock Text="我的畫面" Classes="section" />
+          <TextBlock Text="你匯入的畫面、動畫和自己做的設計都放在這個資料夾，主畫面會自動顯示它們。" Classes="muted" />
+          <Button Classes="ghost" Content="打開資料夾" Command="{Binding OpenLibraryFolderCommand}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
       <Border Classes="card">
         <StackPanel Spacing="6">
           <TextBlock Text="關於" Classes="section" />

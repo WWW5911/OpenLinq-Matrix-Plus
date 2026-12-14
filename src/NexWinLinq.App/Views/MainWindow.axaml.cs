@@ -1,4 +1,10 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Platform.Storage;
 using NexWinLinq.App.ViewModels;
 using NexWinLinq.Background;
 
@@ -6,6 +12,8 @@ namespace NexWinLinq.App.Views;
 
 public partial class MainWindow : Window
 {
+    private static readonly FilePickerFileType NexWinLinqFile = new("NexWinLinq 畫面或動畫") { Patterns = new[] { "*.json" } };
+
     private EditorWindow? _designer;
 
     public MainWindow()
@@ -16,6 +24,8 @@ public partial class MainWindow : Window
             if (DataContext is not MainViewModel vm) return;
             vm.DesignerRequested += () => OpenDesigner(vm);
             vm.SettingsRequested += () => OpenSettings(vm);
+            vm.RequestOpenPath = OpenFileAsync;
+            vm.RequestSavePath = SaveFileAsync;
         };
     }
 
@@ -42,7 +52,35 @@ public partial class MainWindow : Window
                 StartupRegistration.Apply(s.StartWithWindows);
             },
             restartAsAdmin: () => vm.RestartAsAdminCommand.Execute(null),
-            isElevated: vm.IsElevatedProcess);
+            isElevated: vm.IsElevatedProcess,
+            openLibraryFolder: () =>
+            {
+                Directory.CreateDirectory(vm.LibraryFolder);
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{vm.LibraryFolder}\"") { UseShellExecute = true });
+            });
         _ = new SettingsWindow(settings).ShowDialog(this);
+    }
+
+    private async Task<string?> OpenFileAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "選擇要匯入的畫面或動畫",
+            AllowMultiple = false,
+            FileTypeFilter = new List<FilePickerFileType> { NexWinLinqFile, FilePickerFileTypes.All },
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    private async Task<string?> SaveFileAsync(string suggestedName)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "存一份副本",
+            SuggestedFileName = suggestedName,
+            DefaultExtension = "json",
+            FileTypeChoices = new List<FilePickerFileType> { NexWinLinqFile },
+        });
+        return file?.TryGetLocalPath();
     }
 }

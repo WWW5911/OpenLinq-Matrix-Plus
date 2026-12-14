@@ -249,6 +249,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Button Classes="ghost" Command="{Binding ImportCommand}" Margin="0,2,0,0" HorizontalAlignment="Left"
+                    Content="匯入別人分享的畫面或動畫…" />
+            <TextBlock Text="匯入的東西會放進「我的畫面」，跟上面的卡片一起出現。" Classes="muted" Margin="0,6,0,0" />
           </StackPanel>
         </ScrollViewer>
 
@@ -263,6 +266,16 @@
               <Border Classes="warn" IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <TextBlock Text="{Binding ErrorText}" />
               </Border>
+              <Border Background="#1F3A2A" CornerRadius="10" Padding="12,10"
+                      IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <TextBlock Text="{Binding Notice}" Foreground="#BFF0CD" FontSize="13" TextWrapping="Wrap" />
+              </Border>
+
+              <!-- one of my saved designs -->
+              <StackPanel IsVisible="{Binding IsLibraryDesign}" Spacing="10">
+                <TextBlock Text="這是你自己的設計。要改裡面的內容，請用設計工作室。" Classes="muted" />
+                <Button Classes="sakura" Content="編輯這個設計" Command="{Binding OpenDesignerCommand}" HorizontalAlignment="Left" />
+              </StackPanel>
 
               <!-- a design applied from the designer -->
               <StackPanel IsVisible="{Binding IsCustomDesign}" Spacing="10">
@@ -390,6 +403,29 @@
                          Text="整條燈都會是這個顏色。" Classes="muted" />
               <TextBlock IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Blank}"
                          Text="燈條目前是全黑的。選其他畫面就會再亮起來。" Classes="muted" />
+
+              <!-- 我的畫面: rename, share, delete (asks once more) -->
+              <StackPanel IsVisible="{Binding IsLibraryItemSelected}" Spacing="10">
+                <Border Height="1" Background="{DynamicResource SakuraCardBorderBrush}" />
+                <TextBlock Text="我的畫面" Classes="label" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding RenameText}" Watermark="名稱" />
+                  <Button Grid.Column="1" Classes="ghost" Content="重新命名" Command="{Binding RenameCommand}" Margin="8,0,0,0" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !ConfirmingDelete}">
+                  <Button Classes="ghost" Content="分享給朋友…" Command="{Binding ShareCommand}" />
+                  <Button Classes="ghost" Content="刪除" Command="{Binding DeleteCommand}" />
+                </StackPanel>
+                <Border Classes="warn" IsVisible="{Binding ConfirmingDelete}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="確定要刪除嗎？刪除後就找不回來了。" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="yellow" Content="確定刪除" Command="{Binding ConfirmDeleteCommand}" />
+                      <Button Classes="ghost" Content="不要刪" Command="{Binding CancelDeleteCommand}" />
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
             </StackPanel>
           </Border>
         </ScrollViewer>

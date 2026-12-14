@@ -56,6 +56,13 @@ public partial class MainViewModel : ObservableObject
     private long _renderCount;
 
     private readonly bool _sandbox;
+    private readonly SceneLibrary _library;
+
+    /// <summary>Set by the View: pick a file to open / a place to save (null if cancelled).</summary>
+    public Func<System.Threading.Tasks.Task<string?>>? RequestOpenPath { get; set; }
+    public Func<string, System.Threading.Tasks.Task<string?>>? RequestSavePath { get; set; }
+
+    public string LibraryFolder => _library.Folder;
 
     /// <param name="sandbox">
     /// For self-tests and screenshots: never open the real device and never read or
@@ -67,6 +74,10 @@ public partial class MainViewModel : ObservableObject
         _metrics = metrics ?? NullSystemMetricsProvider.Instance;
         _settings = sandbox ? new AppSettings() : AppSettingsStore.Load();
         _selection = _settings.Scene;
+
+        string? sandboxLibrary = sandbox ? Path.Combine(Path.GetTempPath(), "nexwinlinq-sandbox-library") : null;
+        if (sandboxLibrary is not null) { try { Directory.Delete(sandboxLibrary, true); } catch { } }   // start empty
+        _library = new SceneLibrary(sandboxLibrary);
 
         _worker = sandbox ? new DeviceWorker(() => Array.Empty<Matrix900DeviceHandle>()) : new DeviceWorker();
         _worker.StatusChanged += OnStatusChanged;
@@ -102,7 +113,7 @@ public partial class MainViewModel : ObservableObject
         };
 
         UpdatePreview(new byte[Matrix900.FrameSize]);
-        BuildCards();
+        RebuildCards();
 
         Brightness = _settings.Brightness ?? 60;
         if (_settings.Brightness is int saved) { _lastAppliedBrightness = saved; TrySend(() => _worker.SetBrightness(saved)); }
@@ -127,17 +138,29 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Raised when the app must exit without asking (e.g. it relaunched itself elevated).</summary>
     public event Action? ExitRequested;
 
-    private void BuildCards()
+    /// <summary>Built-in cards, then "我的畫面", then 全黑 and the design card. Keeps the selection highlighted.</summary>
+    private void RebuildCards()
     {
-        foreach (var entry in SceneCatalog.BuiltInEntries())
-            Cards.Add(new SceneCardViewModel(entry.Kind, entry.Title, entry.Subtitle, entry.Path));
+        Cards.Clear();
+        foreach (var entry in SceneCatalog.AllEntries(_library))
+            Cards.Add(new SceneCardViewModel(entry.Kind, entry.Title, entry.Subtitle, entry.Path,
+                isLibraryItem: _library.Contains(entry.Path)));
         Cards.Add(new SceneCardViewModel(SceneKind.Design, "自己設計一個", "", isAddCard: true));
-        foreach (var card in Cards) RenderThumbnail(card);
+        foreach (var card in Cards)
+        {
+            RenderThumbnail(card);
+            card.IsSelected = _customProfile is null && SelectedCard is not null
+                && card.Kind == SelectedCard.Kind && card.Path == SelectedCard.Path && card.IsSceneCard;
+        }
+        if (Cards.FirstOrDefault(c => c.IsSelected) is { } same) SelectedCard = same;
     }
 
     private SceneCardViewModel? FindCard(SceneSelection s)
-        => Cards.FirstOrDefault(c => c.IsSceneCard
-            && SceneCatalog.Matches(new SceneEntry(c.Kind, c.Title, c.Subtitle, c.Path), s));
+    {
+        var scene = Cards.Where(c => c.IsSceneCard).ToList();
+        var found = SceneCatalog.Find(scene.Select(c => new SceneEntry(c.Kind, c.Title, c.Subtitle, c.Path)).ToList(), s);
+        return found is null ? null : scene.FirstOrDefault(c => c.Kind == found.Kind && c.Path == found.Path);
+    }
 
     [RelayCommand]
     private void SelectCard(SceneCardViewModel? card)
@@ -145,6 +168,9 @@ public partial class MainViewModel : ObservableObject
         if (card is null) return;
         if (card.IsAddCard) { DesignerRequested?.Invoke(); return; }
 
+        Notice = null;
+        ConfirmingDelete = false;
+        RenameText = card.Title;
         _customProfile = null;
         if (!ReferenceEquals(card, SelectedCard) && (_animPlayer.IsPlaying || _animPlayer.IsPaused))
             _animPlayer.Stop();             // a different card starts fresh (the scene loop stays paused until needed)
@@ -174,6 +200,100 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowColorSection));
         OnPropertyChanged(nameof(ShowRainbow));
         OnPropertyChanged(nameof(IsCustomDesign));
+        OnPropertyChanged(nameof(IsLibraryDesign));
+    }
+
+    partial void OnSelectedCardChanged(SceneCardViewModel? value) => OnPropertyChanged(nameof(IsLibraryItemSelected));
+
+    // ---- 我的畫面 (library) ------------------------------------------------
+
+    /// <summary>A short success message for the person ("已加入「我的畫面」…").</summary>
+    [ObservableProperty] private string? _notice;
+    [ObservableProperty] private string _renameText = "";
+    [ObservableProperty] private bool _confirmingDelete;
+
+    public bool IsLibraryItemSelected => SelectedCard?.IsLibraryItem == true;
+    public bool IsLibraryDesign => SelectedKind == SceneKind.Design;
+
+    /// <summary>One import for everything: the file's kind is recognised from its content.</summary>
+    [RelayCommand]
+    private async System.Threading.Tasks.Task Import()
+    {
+        if (RequestOpenPath is null) return;
+        string? path = await RequestOpenPath();
+        if (path is null) return;
+        try
+        {
+            var entry = _library.Import(path);
+            RebuildCards();
+            if (Cards.FirstOrDefault(c => c.Path == entry.Path) is { } card) SelectCard(card);
+            Notice = $"已加入「我的畫面」：{entry.Title}";
+        }
+        catch (SceneLibrary.ImportException ex) { ErrorText = ex.Message; }
+        catch (Exception ex) { ErrorText = "匯入失敗。"; LastError = ex.ToString(); }
+    }
+
+    [RelayCommand]
+    private void Rename()
+    {
+        if (SelectedCard is not { IsLibraryItem: true } card || string.IsNullOrWhiteSpace(RenameText)) return;
+        try
+        {
+            var renamed = _library.Rename(new SceneEntry(card.Kind, card.Title, card.Subtitle, card.Path), RenameText);
+            _selection = _selection with { Path = renamed.Path };     // same content: no need to re-apply
+            SelectedCard = null;
+            RebuildCards();
+            if (Cards.FirstOrDefault(c => c.Path == renamed.Path) is { } now)
+            {
+                now.IsSelected = true;
+                SelectedCard = now;
+                PreviewTitle = now.Title;
+                RenameText = now.Title;
+            }
+            Notice = "已重新命名。";
+            ScheduleSave();
+        }
+        catch (Exception ex) { ErrorText = ex.Message; }
+    }
+
+    /// <summary>Save a copy somewhere (to send to a friend).</summary>
+    [RelayCommand]
+    private async System.Threading.Tasks.Task Share()
+    {
+        if (SelectedCard is not { IsLibraryItem: true, Path: { } source } card || RequestSavePath is null) return;
+        string? target = await RequestSavePath($"{card.Title}.json");
+        if (target is null) return;
+        try
+        {
+            File.Copy(source, target, overwrite: true);
+            Notice = $"已存成 {Path.GetFileName(target)}，可以把這個檔案傳給朋友。";
+        }
+        catch (Exception ex) { ErrorText = "存檔失敗。"; LastError = ex.ToString(); }
+    }
+
+    /// <summary>Delete asks once more first (ConfirmingDelete), so a slip of the mouse loses nothing.</summary>
+    [RelayCommand]
+    private void Delete() => ConfirmingDelete = true;
+
+    [RelayCommand]
+    private void CancelDelete() => ConfirmingDelete = false;
+
+    [RelayCommand]
+    private void ConfirmDelete()
+    {
+        ConfirmingDelete = false;
+        if (SelectedCard is not { IsLibraryItem: true } card) return;
+        try
+        {
+            if (_animPlayer.IsPlaying || _animPlayer.IsPaused) _animPlayer.Stop();
+            _library.Delete(new SceneEntry(card.Kind, card.Title, card.Subtitle, card.Path));
+            if (card.Path is not null) _animations.Remove(card.Path);
+            SelectedCard = null;
+            RebuildCards();
+            SelectCard(Cards.First());
+            Notice = $"已刪除「{card.Title}」。";
+        }
+        catch (Exception ex) { ErrorText = ex.Message; }
     }
 
     public bool IsCustomDesign => SelectedKind is null;

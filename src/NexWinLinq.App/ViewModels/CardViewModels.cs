@@ -8,14 +8,19 @@ namespace NexWinLinq.App.ViewModels;
 /// <summary>One card in the "選一個畫面" gallery.</summary>
 public partial class SceneCardViewModel : ObservableObject
 {
-    public SceneCardViewModel(SceneKind kind, string title, string subtitle, string? path = null, bool isAddCard = false)
+    public SceneCardViewModel(SceneKind kind, string title, string subtitle, string? path = null,
+        bool isAddCard = false, bool isLibraryItem = false)
     {
         Kind = kind;
         Title = title;
         Subtitle = subtitle;
         Path = path;
         IsAddCard = isAddCard;
+        IsLibraryItem = isLibraryItem;
     }
+
+    /// <summary>One of the person's own items in "我的畫面" (can be renamed, shared, deleted).</summary>
+    public bool IsLibraryItem { get; }
 
     public SceneKind Kind { get; }
     public string Title { get; }
