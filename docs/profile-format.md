@@ -33,6 +33,13 @@ what the GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, a
 - Coordinates are logical (x=0 is the physical front); the renderer mirrors to
   device orientation automatically.
 
+## Black is not the same as off
+
+On the strip, **`#000000` is the only color that switches an LED off**. Every other
+color lights it, however dark: a near-black such as `#0A0514` looks black on a
+monitor but shows as a faint glow on the strip. Use exactly `#000000` for an unlit
+background or gaps, and a dim color only when a faint glow is wanted.
+
 ## Widgets
 
 | `type` | Fields |

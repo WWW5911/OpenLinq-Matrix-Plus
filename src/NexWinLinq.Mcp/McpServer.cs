@@ -98,7 +98,8 @@ public sealed class McpServer
             ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["version"] = ServerVersion },
             ["instructions"] =
                 "Drive a Phanteks Matrix900 90x10 RGB panel. Use show_* tools for quick scenes, " +
-                "apply_profile for a full custom layout (schema-v2 JSON), and get_profile/get_status to inspect state.",
+                "apply_profile for a full custom layout (schema-v2 JSON), and get_profile/get_status to inspect state. " +
+                DisplayTools.LedColorRule,
         };
     }
 

@@ -34,6 +34,17 @@ Claude Desktop (`claude_desktop_config.json`) or any MCP client:
 }
 ```
 
+## Black is not the same as off
+
+On the strip, **`#000000` is the only color that switches an LED off**. Every other
+color lights it, however dark: a near-black such as `#0A0514` looks black on a
+monitor but shows as a faint glow on the strip. Use exactly `#000000` for an unlit
+background or gaps, and a dim color only when a faint glow is wanted.
+
+The built-in sakura animation comes in both versions, so the difference can be seen:
+**櫻花動畫** keeps its original near-black background (it glows faintly), and
+**櫻花動畫・背景關燈** has that background switched off.
+
 ## Tools
 
 | Tool | Purpose |

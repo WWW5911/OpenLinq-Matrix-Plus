@@ -9,6 +9,18 @@ namespace NexWinLinq.Mcp;
 /// <summary>Builds the MCP tool set that drives a <see cref="DisplayController"/>.</summary>
 public static class DisplayTools
 {
+    /// <summary>
+    /// Black and "off" are different things on an LED strip, and a designer must know it:
+    /// a dark color that reads as black on a monitor still lights the LED.
+    /// </summary>
+    public const string LedColorRule =
+        "LED colors: #000000 is the only value that switches an LED OFF (no light). Any other color, " +
+        "however dark, lights the LED: a near-black such as #0A0514 shows as a faint glow on the strip, " +
+        "not as black. So use exactly #000000 for an unlit background or gaps, and a dim color only when " +
+        "a faint glow is intended. Dark values are far more visible on LEDs than on a monitor.";
+
+    private const string ColorNote = " #000000 = LED off; any other color, even near-black, glows.";
+
     public static ToolRegistry Build(DisplayController display)
     {
         var reg = new ToolRegistry();
@@ -52,7 +64,7 @@ public static class DisplayTools
             {
                 ["format"] = Enum("Clock format.", "hour24", "hour12"),
                 ["showSeconds"] = Prop("boolean", "Include seconds."),
-                ["color"] = Prop("string", "Text color as #RRGGBB."),
+                ["color"] = Prop("string", "Text color as #RRGGBB." + ColorNote),
             }),
             Handler = args =>
             {
@@ -69,7 +81,7 @@ public static class DisplayTools
             InputSchema = Obj(props: new JsonObject
             {
                 ["format"] = Enum("Date format.", "dayMonthFullYear", "dayMonthShortYear", "dayMonth", "weekdayDayMonth"),
-                ["color"] = Prop("string", "Text color as #RRGGBB."),
+                ["color"] = Prop("string", "Text color as #RRGGBB." + ColorNote),
             }),
             Handler = args =>
             {
@@ -87,7 +99,7 @@ public static class DisplayTools
                 props: new JsonObject
                 {
                     ["text"] = Prop("string", "The text to display."),
-                    ["color"] = Prop("string", "Text color as #RRGGBB."),
+                    ["color"] = Prop("string", "Text color as #RRGGBB." + ColorNote),
                     ["align"] = Enum("Horizontal alignment.", "center", "start", "end"),
                 },
                 required: new[] { "text" }),
@@ -103,7 +115,7 @@ public static class DisplayTools
             Name = "show_solid_color",
             Description = "Fill the whole panel with one solid color.",
             InputSchema = Obj(
-                props: new JsonObject { ["color"] = Prop("string", "Fill color as #RRGGBB.") },
+                props: new JsonObject { ["color"] = Prop("string", "Fill color as #RRGGBB." + ColorNote) },
                 required: new[] { "color" }),
             Handler = args =>
             {
@@ -170,7 +182,7 @@ public static class DisplayTools
                 {
                     ["metric"] = Enum("Which metric.", "cpuLoad", "cpuTemp", "gpuLoad", "gpuTemp", "memoryUsed", "fanRpm"),
                     ["label"] = Prop("string", "Prefix label; omit for the metric default, \"\" for none."),
-                    ["color"] = Prop("string", "Text color as #RRGGBB."),
+                    ["color"] = Prop("string", "Text color as #RRGGBB." + ColorNote),
                 },
                 required: new[] { "metric" }),
             Handler = args =>
@@ -189,7 +201,7 @@ public static class DisplayTools
                 props: new JsonObject
                 {
                     ["metric"] = Enum("Which metric.", "cpuLoad", "cpuTemp", "gpuLoad", "gpuTemp", "memoryUsed", "fanRpm"),
-                    ["color"] = Prop("string", "Bar color as #RRGGBB."),
+                    ["color"] = Prop("string", "Bar color as #RRGGBB." + ColorNote),
                 },
                 required: new[] { "metric" }),
             Handler = args =>
@@ -208,7 +220,7 @@ public static class DisplayTools
                 props: new JsonObject
                 {
                     ["text"] = Prop("string", "The text to scroll."),
-                    ["color"] = Prop("string", "Text color as #RRGGBB."),
+                    ["color"] = Prop("string", "Text color as #RRGGBB." + ColorNote),
                     ["speed"] = Prop("number", "Pixels per second (default 10)."),
                 },
                 required: new[] { "text" }),
@@ -227,7 +239,7 @@ public static class DisplayTools
                 props: new JsonObject
                 {
                     ["icon"] = Enum("Which icon.", "blossom", "cpu", "gpu", "thermometer", "fan", "memory", "heart"),
-                    ["color"] = Prop("string", "Icon color as #RRGGBB."),
+                    ["color"] = Prop("string", "Icon color as #RRGGBB." + ColorNote),
                 },
                 required: new[] { "icon" }),
             Handler = args =>
@@ -242,7 +254,7 @@ public static class DisplayTools
             Name = "apply_profile",
             Description = "Apply a complete custom layout to the panel: a schema-v2 profile object with canvas, "
                         + "regions (each with x/y/width/height and a widget) and an optional effect. "
-                        + "Use get_profile to see the exact shape.",
+                        + "Use get_profile to see the exact shape. " + LedColorRule,
             InputSchema = Obj(
                 props: new JsonObject
                 {
