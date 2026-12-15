@@ -1,0 +1,125 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:NexWinLinq.App.Localization"
+        xmlns:vm="using:NexWinLinq.App.ViewModels"
+        x:Class="NexWinLinq.App.Views.AiWindow"
+        x:DataType="vm:AiViewModel"
+        Width="620" Height="760" MinWidth="480" MinHeight="460"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Title="{i18n:T Ai.WindowTitle}"
+        Background="{DynamicResource WindowBackgroundBrush}">
+
+  <Window.Styles>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource SakuraCardBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SakuraCardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="18" />
+    </Style>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource SakuraAccentBrush}" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, monospace" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.code">
+      <Setter Property="Background" Value="#22000000" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="10,8" />
+    </Style>
+  </Window.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="22" Spacing="14">
+      <TextBlock Text="{i18n:T Ai.Heading}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+      <TextBlock Text="{i18n:T Ai.Intro}" Classes="muted" />
+
+      <!-- 1. permission -->
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <ToggleSwitch IsChecked="{Binding AllowAiControl}" Content="{i18n:T Ai.Allow}"
+                        OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
+          <TextBlock Text="{i18n:T Ai.AllowNote}" Classes="muted" />
+        </StackPanel>
+      </Border>
+
+      <!-- 2. connect an assistant -->
+      <Border Classes="card">
+        <StackPanel Spacing="16">
+          <TextBlock Text="{i18n:T Ai.Connect}" Classes="section" />
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="Claude Desktop" Classes="label" />
+            <Button Classes="sakura" Content="{i18n:T Ai.AddToDesktop}" Command="{Binding AddToClaudeDesktopCommand}"
+                    IsEnabled="{Binding CanAddToDesktop}" HorizontalAlignment="Left" />
+            <TextBlock Text="{Binding DesktopState}" Classes="muted" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="Claude Code" Classes="label" />
+            <TextBlock Text="{i18n:T Ai.ClaudeCodeNote}" Classes="muted" />
+            <Border Classes="code">
+              <SelectableTextBlock Classes="code" Text="{Binding ClaudeCodeCommand}" />
+            </Border>
+            <Button Classes="ghost" Content="{i18n:T Ai.CopyCommand}" Command="{Binding CopyClaudeCodeCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{i18n:T Ai.OtherClients}" Classes="label" />
+            <Border Classes="code">
+              <SelectableTextBlock Classes="code" Text="{Binding ConfigJson}" />
+            </Border>
+            <Button Classes="ghost" Content="{i18n:T Ai.CopyJson}" Command="{Binding CopyConfigJsonCommand}" HorizontalAlignment="Left" />
+          </StackPanel>
+
+          <TextBlock Text="{i18n:T Ai.MoveNote}" Classes="muted" />
+          <TextBlock Text="{Binding Copied}" Classes="muted" Foreground="{DynamicResource SakuraAccentBrush}"
+                     IsVisible="{Binding Copied, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+      </Border>
+
+      <!-- 3. what to say -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{i18n:T Ai.TrySaying}" Classes="section" />
+          <ItemsControl ItemsSource="{Binding Examples}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AiExample">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"
+                             Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
+                  <Button Grid.Column="1" Classes="ghost" Content="{i18n:T Ai.Copy}" Command="{Binding CopyCommand}"
+                          Margin="10,0,0,0" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- 4. what the AI did -->
+      <Border Classes="card">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{i18n:T Ai.Latest}" Classes="section" />
+          <TextBlock Text="{Binding Activity}" Classes="muted" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

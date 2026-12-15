@@ -110,9 +110,9 @@ dotnet build NexWinLinq.sln -c Release
 
 设置、上次的画面和“我的画面”保存在 `%LOCALAPPDATA%\OpenLinqMatrixPlus`。
 
-## 给 AI 用：MCP 服务器
+## 让 AI 帮你设计灯光
 
-`openlinq-mcp` 是一个 [Model Context Protocol](https://modelcontextprotocol.io) 服务器，让 Claude 等 AI 助手可以直接控制灯条。配置方法见 [docs/mcp-server.md](docs/mcp-server.md)。它和主程序不能同时运行。
+点程序上方的 **AI 设计**，一步就能连上 Claude Desktop、Claude Code 或其他支持 [MCP](https://modelcontextprotocol.io) 的 AI 助手。然后用一句话描述想要的效果（例如“樱花花瓣慢慢飘落，背景完全不亮”）：AI 会逐格画出动画、先看预览图检查，再放到灯条上，并存进“我的画面”。它知道灯条分成两段、只有“关灯”才完全不亮，也知道多快的速度最流畅。详见 [docs/mcp-server.md](docs/mcp-server.md)。
 
 ## 文件格式
 
@@ -127,7 +127,7 @@ dotnet build NexWinLinq.sln -c Release
 | `src/NexWinLinq.Platform.Windows` | 系统数值（CPU、GPU、内存、风扇）。 |
 | `src/NexWinLinq.App` | 主程序（Avalonia）：主界面、设计工作室、设置。 |
 | `src/NexWinLinq.Background` | 后台运行的小程序（Win32 托盘，不加载界面框架）。 |
-| `src/NexWinLinq.Mcp` | MCP 服务器 `openlinq-mcp`。 |
+| `src/NexWinLinq.Mcp` | 给 AI 助手用的 MCP 服务器（以 `OpenLinqMatrixPlus.exe --mcp` 运行）。 |
 | `tools/NexWinLinq.Probe` | 硬件测试用的命令行工具。 |
 | `tests/NexWinLinq.Core.Tests` | 单元测试。 |
 

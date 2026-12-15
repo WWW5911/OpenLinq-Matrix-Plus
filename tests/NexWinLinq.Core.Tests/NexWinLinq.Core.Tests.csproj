@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\NexWinLinq.Core\NexWinLinq.Core.csproj" />
+    <ProjectReference Include="..\..\src\NexWinLinq.Mcp\NexWinLinq.Mcp.csproj" />
   </ItemGroup>
 
 </Project>

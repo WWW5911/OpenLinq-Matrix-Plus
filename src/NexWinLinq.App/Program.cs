@@ -27,6 +27,7 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (args.Contains(BackgroundHost.Argument)) return RunBackground();
+        if (args.Contains(NexWinLinq.Mcp.McpHost.Argument)) return RunMcp(args);
         if (args.Contains("--selftest")) { LanguageSetup.Choose(args, fromSettings: false); return SelfTest(); }
         if (args.Contains("--export-icon")) return ExportIcon(args);
         if (args.Contains("--screenshot")) return Screenshot(args);
@@ -148,6 +149,7 @@ internal static class Program
 
             CaptureWindow(new SettingsWindow(new SettingsViewModel(vm.Settings, _ => { }, () => { }, vm.IsElevatedProcess)), "Settings");
             CaptureWindow(new CloseChoiceWindow(), "CloseDialog");
+            CaptureWindow(new AiWindow(new AiViewModel(vm, exe: @"C:\Apps\OpenLinqMatrixPlus\OpenLinqMatrixPlus.exe")), "AiWindow");
             window.Close();
         }
         finally { vm.Shutdown(); }
@@ -156,6 +158,17 @@ internal static class Program
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunBackground() => BackgroundHost.Run();
+
+    /// <summary>
+    /// The MCP server for AI assistants, on stdio (the assistant starts this exe with --mcp).
+    /// It designs and previews by itself and asks the running app to show things, starting the
+    /// tray runner when nothing is running. No Avalonia is loaded.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int RunMcp(string[] args)
+        => NexWinLinq.Mcp.McpHost.RunAsync(args,
+            startApp: () => SelfLauncher.TryStart(BackgroundHost.Argument),
+            createMetrics: () => new NexWinLinq.Platform.Windows.WindowsSystemMetricsProvider()).GetAwaiter().GetResult();
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunGui(string[] args)

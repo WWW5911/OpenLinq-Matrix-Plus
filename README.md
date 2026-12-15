@@ -110,9 +110,9 @@ and run `src/NexWinLinq.App/bin/Release/net9.0/OpenLinqMatrixPlus.exe`.
 
 Settings, the last scene and My scenes are kept in `%LOCALAPPDATA%\OpenLinqMatrixPlus`.
 
-## For AI assistants: the MCP server
+## Let an AI design your lights
 
-`openlinq-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI assistant such as Claude control the strip directly. See [docs/mcp-server.md](docs/mcp-server.md) to set it up. It can't run at the same time as the app.
+Click **AI 設計** (AI design) at the top of the app to connect Claude Desktop, Claude Code or any [MCP](https://modelcontextprotocol.io) assistant in one step. Then just describe what you want ("cherry blossom petals slowly falling, background fully off"): the AI draws the animation LED by LED, checks a preview picture, puts it on the strip and saves it in My scenes. It knows the strip's two pieces, that only an LED that is off gives no light, and which speeds run smoothly. See [docs/mcp-server.md](docs/mcp-server.md).
 
 ## File formats
 
@@ -127,7 +127,7 @@ Settings, the last scene and My scenes are kept in `%LOCALAPPDATA%\OpenLinqMatri
 | `src/NexWinLinq.Platform.Windows` | System readings (CPU, GPU, memory, fans). |
 | `src/NexWinLinq.App` | The app (Avalonia): main screen, Design studio, Settings. |
 | `src/NexWinLinq.Background` | The small background program (Win32 tray, no UI framework). |
-| `src/NexWinLinq.Mcp` | The MCP server `openlinq-mcp`. |
+| `src/NexWinLinq.Mcp` | The MCP server for AI assistants (run as `OpenLinqMatrixPlus.exe --mcp`). |
 | `tools/NexWinLinq.Probe` | A command-line tool for hardware tests. |
 | `tests/NexWinLinq.Core.Tests` | Unit tests. |
 

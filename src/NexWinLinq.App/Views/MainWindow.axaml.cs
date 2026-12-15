@@ -26,6 +26,7 @@ public partial class MainWindow : Window
             if (DataContext is not MainViewModel vm) return;
             vm.DesignerRequested += fresh => OpenStudio(vm, fresh);
             vm.SettingsRequested += () => OpenSettings(vm);
+            vm.AiRequested += () => OpenAi(vm);
             vm.RequestOpenPath = OpenFileAsync;
             vm.RequestSavePath = SaveFileAsync;
         };
@@ -42,6 +43,17 @@ public partial class MainWindow : Window
         _studio = new StudioWindow(vm.CreateStudio(fresh));
         _studio.Closed += (_, _) => _studio = null;
         _studio.Show(this);
+    }
+
+    private AiWindow? _ai;
+
+    /// <summary>The AI 設計 window: one at a time, beside the main window (not modal, so the strip can be watched).</summary>
+    private void OpenAi(MainViewModel vm)
+    {
+        if (_ai is not null) { _ai.Activate(); return; }
+        _ai = new AiWindow(new AiViewModel(vm));
+        _ai.Closed += (_, _) => _ai = null;
+        _ai.Show(this);
     }
 
     private void OpenSettings(MainViewModel vm)

@@ -124,6 +124,7 @@ public partial class MainViewModel : ObservableObject
 
         var start = FindCard(_selection) ?? Cards.First();
         SelectCard(start);
+        StartControl();                     // an AI assistant (MCP) may now send designs
     }
 
     // ---- gallery ----------------------------------------------------------
@@ -822,6 +823,12 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Raised when the person opens 設定 (the View shows the settings window).</summary>
     public event Action? SettingsRequested;
 
+    /// <summary>Raised to open the AI 設計 window (the View opens it).</summary>
+    public event Action? AiRequested;
+
+    [RelayCommand]
+    private void OpenAi() => AiRequested?.Invoke();
+
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke();
 
@@ -949,7 +956,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Replace the settings (from the settings window) and re-apply what they affect.</summary>
     public void UpdateSettings(AppSettings settings)
     {
-        _settings = settings with { Scene = _selection, Brightness = _settings.Brightness };
+        _settings = settings with { Scene = _selection, Brightness = _settings.Brightness, AllowAiControl = _settings.AllowAiControl };
         RefreshDateSamples();
         ApplySelection();
         SaveSettings();
@@ -1038,6 +1045,7 @@ public partial class MainViewModel : ObservableObject
 
     public void Shutdown()
     {
+        StopControl();
         _tick.Stop();
         _applyDebounce.Stop();
         _saveDebounce.Stop();

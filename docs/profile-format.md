@@ -1,7 +1,7 @@
 # Profile format (schema v2)
 
 An OpenLinq Matrix Plus profile is JSON describing one scene on the 90×10 panel. It is
-what the GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, and
+what the GUI's **Import/Export**, the MCP `show_design`/`preview_design`/`get_status` tools, and
 `ProfileSerializer` all read and write.
 
 ## Shape

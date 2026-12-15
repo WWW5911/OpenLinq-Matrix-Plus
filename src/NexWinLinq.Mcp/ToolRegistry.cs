@@ -2,15 +2,21 @@ using System.Text.Json.Nodes;
 
 namespace NexWinLinq.Mcp;
 
+/// <summary>What a tool returns: text, and optionally a picture (PNG) for the AI to look at.</summary>
+public sealed record ToolOutput(string Text, byte[]? Png = null)
+{
+    public static implicit operator ToolOutput(string text) => new(text);
+}
+
 /// <summary>One MCP tool: its advertised schema and its handler.</summary>
 public sealed class ToolDefinition
 {
     public required string Name { get; init; }
     public required string Description { get; init; }
     public required JsonObject InputSchema { get; init; }
-    public required Func<JsonObject, Task<string>> Handler { get; init; }
+    public required Func<JsonObject, Task<ToolOutput>> Handler { get; init; }
 
-    public Task<string> InvokeAsync(JsonObject args) => Handler(args);
+    public Task<ToolOutput> InvokeAsync(JsonObject args) => Handler(args);
 }
 
 /// <summary>Holds the tool set and renders the <c>tools/list</c> payload.</summary>

@@ -97,9 +97,7 @@ public sealed class McpServer
             ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
             ["serverInfo"] = new JsonObject { ["name"] = ServerName, ["version"] = ServerVersion },
             ["instructions"] =
-                "Drive a Phanteks Matrix900 90x10 RGB panel. Use show_* tools for quick scenes, " +
-                "apply_profile for a full custom layout (schema-v2 JSON), and get_profile/get_status to inspect state. " +
-                DisplayTools.LedColorRule,
+                DesignTools.Instructions,
         };
     }
 
@@ -112,21 +110,23 @@ public sealed class McpServer
 
         try
         {
-            string text = await tool!.InvokeAsync(args).ConfigureAwait(false);
-            return Result(id, ToolContent(text, isError: false));
+            var output = await tool!.InvokeAsync(args).ConfigureAwait(false);
+            return Result(id, ToolContent(output, isError: false));
         }
         catch (Exception ex)
         {
             Log($"tool '{name}' failed: {ex.Message}");
-            return Result(id, ToolContent($"Error: {ex.Message}", isError: true));
+            return Result(id, ToolContent(new ToolOutput($"Error: {ex.Message}"), isError: true));
         }
     }
 
-    private static JsonObject ToolContent(string text, bool isError) => new()
+    private static JsonObject ToolContent(ToolOutput output, bool isError)
     {
-        ["content"] = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = text } },
-        ["isError"] = isError,
-    };
+        var content = new JsonArray { new JsonObject { ["type"] = "text", ["text"] = output.Text } };
+        if (output.Png is { } png)
+            content.Add(new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(png), ["mimeType"] = "image/png" });
+        return new JsonObject { ["content"] = content, ["isError"] = isError };
+    }
 
     // ---- JSON-RPC envelope helpers ---------------------------------------
 

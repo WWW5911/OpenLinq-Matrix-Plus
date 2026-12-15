@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using NexWinLinq.Core;
 using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Hardware;
@@ -34,11 +36,13 @@ public static class BackgroundHost
         private enum ExitReason { None, OpenGui, Handoff, Exit }
 
         private const int CmdStatus = 100, CmdOpen = 1, CmdTogglePause = 2, CmdExit = 3, CmdStartup = 4, CmdSwitchBase = 200;
-        private const int ExternalHandoff = 1;
+        private const int ExternalHandoff = 1, ExternalControl = 2;
 
         private readonly Mutex _mutex;
         private readonly SessionState? _session;          // read once: where the GUI left off
-        private readonly IReadOnlyList<SceneEntry> _entries;
+        private IReadOnlyList<SceneEntry> _entries;
+        private readonly ConcurrentQueue<(JsonObject Request, TaskCompletionSource<JsonObject> Answer)> _requests = new();
+        private ControlServer? _control;
         private AppSettings _settings;
         private ProfileConfigV2? _customProfile;          // a designer layout carried over from the GUI
         private DeviceWorker? _worker;
@@ -70,13 +74,21 @@ public static class BackgroundHost
                 StartPanel();
                 _tray = new TrayWindow(Tooltip(), MenuItems, OnCommand,
                     onLeftClick: () => Finish(ExitReason.OpenGui),
-                    onExternal: code => { if (code == ExternalHandoff) Finish(ExitReason.Handoff); },
+                    onExternal: code =>
+                    {
+                        if (code == ExternalHandoff) Finish(ExitReason.Handoff);
+                        else if (code == ExternalControl) DrainRequests();
+                    },
                     onSessionEnding: () => StopPanel());
                 _tray.ShowBalloon(L.F("Tray.BalloonTitle", AppInfo.Name), L.T("Tray.BalloonText"));
 
                 // A GUI started elsewhere sets this event to ask for the panel back.
                 wait = ThreadPool.RegisterWaitForSingleObject(handoff,
                     (_, _) => _tray?.PostExternal(ExternalHandoff), null, Timeout.Infinite, executeOnlyOnce: false);
+
+                // An AI assistant (MCP) sends designs here; they are handled on this (the tray) thread.
+                _control = new ControlServer(QueueRequest);
+                _control.Start();
 
                 // Start-up touches many pages the steady loop never uses again — give them back.
                 _trimTimer = new Timer(_ => WorkingSetTrimmer.Trim(), null,
@@ -87,6 +99,8 @@ public static class BackgroundHost
             finally
             {
                 wait?.Unregister(null);
+                try { _control?.Dispose(); } catch { }
+                while (_requests.TryDequeue(out var r)) r.Answer.TrySetResult(ControlChannel.Fail("the app is closing."));
                 _trimTimer?.Dispose();
                 StopPanel();                            // saves the session and releases the device
                 _tray?.Dispose();
@@ -218,6 +232,95 @@ public static class BackgroundHost
 
         private static bool SameFile(string? a, string? b)
             => string.Equals(Path.GetFileName(a), Path.GetFileName(b), StringComparison.OrdinalIgnoreCase);
+
+        // ---- AI control (MCP) ---------------------------------------------------
+
+        private Task<JsonObject> QueueRequest(JsonObject request)
+        {
+            var answer = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _requests.Enqueue((request, answer));
+            _tray?.PostExternal(ExternalControl);
+            return answer.Task;
+        }
+
+        private void DrainRequests()
+        {
+            while (_requests.TryDequeue(out var r))
+            {
+                try { r.Answer.TrySetResult(HandleRequest(r.Request)); }
+                catch (Exception ex) { r.Answer.TrySetResult(ControlChannel.Fail(ex.Message)); }
+            }
+        }
+
+        private JsonObject HandleRequest(JsonObject request)
+        {
+            string op = request["op"]?.GetValue<string>() ?? "";
+            if (op == "status") return Status();
+            if (!_settings.AllowAiControl) return ControlChannel.Fail(ControlChannel.NotAllowed);
+            switch (op)
+            {
+                case "list":
+                    return ControlChannel.Ok(new JsonObject
+                    {
+                        ["scenes"] = new JsonArray(_entries.Select(e => (JsonNode)new JsonObject
+                        {
+                            ["title"] = e.Title, ["kind"] = e.Kind.ToString().ToLowerInvariant(), ["path"] = e.Path,
+                        }).ToArray()),
+                    });
+                case "show":
+                {
+                    if (!Enum.TryParse<SceneKind>(request["kind"]?.GetValue<string>(), ignoreCase: true, out var kind))
+                        return ControlChannel.Fail("unknown scene kind.");
+                    string? path = request["path"]?.GetValue<string>();
+                    _entries = SceneCatalog.AllEntries(new SceneLibrary());      // the AI may have just added it
+                    var entry = _entries.FirstOrDefault(e => e.Kind == kind
+                        && string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
+                    if (entry is null) return ControlChannel.Fail("that scene is not in the app.");
+                    if (request["fps"] is JsonValue fv && fv.TryGetValue<double>(out var fps))
+                        _settings = _settings with { Scene = _settings.Scene with { AnimationFps = Math.Round(SceneCatalog.ClampAnimationFps(fps), 1) } };
+                    SwitchTo(entry);
+                    return ControlChannel.Ok();
+                }
+                case "showProfile":
+                {
+                    if (request["profile"] is not JsonObject p) return ControlChannel.Fail("'profile' is required.");
+                    var profile = ProfileSerializer.Deserialize(p.ToJsonString());
+                    profile.Validate();
+                    _customProfile = profile;
+                    ShowCurrent(continueFromSession: false);
+                    _tray?.SetTooltip(Tooltip());
+                    return ControlChannel.Ok();
+                }
+                case "brightness":
+                {
+                    int pct = request["percent"]?.GetValue<int>() ?? 0;
+                    if (pct is < 1 or > 100) return ControlChannel.Fail("'percent' must be 1–100.");
+                    _worker?.SetBrightness(pct);
+                    _settings = _settings with { Brightness = pct };
+                    try { AppSettingsStore.Save(_settings); } catch { }
+                    return ControlChannel.Ok();
+                }
+                default:
+                    return ControlChannel.Fail($"unknown request '{op}'.");
+            }
+        }
+
+        private JsonObject Status()
+        {
+            var o = new JsonObject
+            {
+                ["app"] = "tray",
+                ["aiControlAllowed"] = _settings.AllowAiControl,
+                ["stripConnected"] = _worker?.Snapshot.DeviceAvailable ?? false,
+                ["showing"] = CurrentTitle(),
+                ["kind"] = _customProfile is not null ? "aiOrStudioDesign" : _settings.Scene.Kind.ToString().ToLowerInvariant(),
+                ["brightness"] = _settings.Brightness ?? _session?.Brightness,
+            };
+            if (_player is not null) { o["animationFps"] = _settings.Scene.AnimationFps; o["paused"] = _player.IsPaused; }
+            var profile = _customProfile ?? (_player is null ? SceneCatalog.Build(_settings.Scene, _settings.WeekdayLanguage) : null);
+            if (profile is not null) o["profile"] = JsonNode.Parse(ProfileSerializer.Serialize(profile));
+            return ControlChannel.Ok(o);
+        }
 
         // ---- tray -------------------------------------------------------------
 

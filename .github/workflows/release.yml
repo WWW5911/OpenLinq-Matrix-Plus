@@ -57,9 +57,8 @@ jobs:
           $common = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
                       '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true',
                       '-p:DebugType=none', '-o', $out)
+          # The MCP server for AI assistants is part of the app (OpenLinqMatrixPlus.exe --mcp).
           dotnet publish src/NexWinLinq.App @common
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish src/NexWinLinq.Mcp @common
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
           # Smoke test the published exe (headless: every screen opens and renders).

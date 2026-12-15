@@ -1,16 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <RootNamespace>NexWinLinq.Mcp</RootNamespace>
-    <AssemblyName>openlinq-mcp</AssemblyName>
+    <!-- A library: the MCP server runs inside the app, started by the app with its mcp switch. -->
     <Product>OpenLinq Matrix Plus</Product>
     <AssemblyTitle>OpenLinq Matrix Plus MCP server</AssemblyTitle>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
