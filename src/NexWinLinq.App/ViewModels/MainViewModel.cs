@@ -566,9 +566,22 @@ public partial class MainViewModel : ObservableObject
         _worker.RetryNow();
     }
 
+    /// <summary>
+    /// Documentation images only: make a sandboxed screen look connected. Nothing is
+    /// sent anywhere; ignored outside the sandbox.
+    /// </summary>
+    public void PresentAsConnectedForImages()
+    {
+        if (!_sandbox) return;
+        _presentConnected = true;
+        UpdateConnection();
+    }
+
+    private bool _presentConnected;
+
     private void UpdateConnection()
     {
-        if (_deviceAvailable)
+        if (_deviceAvailable || _presentConnected)
         {
             ConnectionText = "燈條已連接";
             ConnectionBrush = Green;

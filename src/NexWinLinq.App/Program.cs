@@ -29,6 +29,7 @@ internal static class Program
         if (args.Contains("--selftest")) return SelfTest();
         if (args.Contains("--export-icon")) return ExportIcon(args);
         if (args.Contains("--screenshot")) return Screenshot(args);
+        if (args.Contains("--readme-images")) return ReadmeImages.Run(args);
         return RunGui(args);
     }
 
