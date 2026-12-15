@@ -1,8 +1,7 @@
 # Profile format (schema v2)
 
-An OpenLinq Matrix Plus profile is JSON describing one scene on the 90×10 panel. It is the
-interchange format shared with the Linux version (NexTuxLinq) and is what the
-GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, and
+An OpenLinq Matrix Plus profile is JSON describing one scene on the 90×10 panel. It is
+what the GUI's **Import/Export**, the MCP `apply_profile`/`get_profile` tools, and
 `ProfileSerializer` all read and write.
 
 ## Shape

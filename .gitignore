@@ -11,3 +11,6 @@ obj/
 # OS
 Thumbs.db
 .DS_Store
+
+# intermediate frames from --readme-images (only the GIF is kept)
+docs/images/sakura-frames/
