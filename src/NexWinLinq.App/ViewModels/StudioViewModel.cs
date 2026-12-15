@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -72,10 +73,10 @@ public partial class StudioViewModel : ObservableObject
 
         Swatches = new[]
         {
-            new SwatchViewModel("#F2A3C3", "櫻花粉"), new SwatchViewModel("#FFFFFF", "白"),
-            new SwatchViewModel("#F7D77A", "金"), new SwatchViewModel("#8FD3FF", "天空藍"),
-            new SwatchViewModel("#9CF0B5", "薄荷綠"), new SwatchViewModel("#FF8A7A", "珊瑚紅"),
-            new SwatchViewModel("#C9A7FF", "薰衣草紫"),
+            new SwatchViewModel("#F2A3C3", L.T("Swatch.Sakura")), new SwatchViewModel("#FFFFFF", L.T("Swatch.White")),
+            new SwatchViewModel("#F7D77A", L.T("Swatch.Gold")), new SwatchViewModel("#8FD3FF", L.T("Swatch.Sky")),
+            new SwatchViewModel("#9CF0B5", L.T("Swatch.Mint")), new SwatchViewModel("#FF8A7A", L.T("Swatch.Coral")),
+            new SwatchViewModel("#C9A7FF", L.T("Swatch.Lavender")),
         };
 
         var start = initial is not null
@@ -158,22 +159,22 @@ public partial class StudioViewModel : ObservableObject
 
     public IReadOnlyList<StudioTemplate> Templates { get; } = new[]
     {
-        new StudioTemplate("空白", Array.Empty<BlockState>()),
-        new StudioTemplate("左時鐘・右日期", new[] { B(BlockKind.Clock, 0, 60), B(BlockKind.Date, 60, 30, color: "#F7D77A") }),
-        new StudioTemplate("CPU + GPU 監控", new[] { B(BlockKind.Metric, 0, 60), B(BlockKind.Metric, 60, 30, metric: MetricKind.GpuTemp, color: "#F7D77A") }),
-        new StudioTemplate("整條跑馬燈", new[] { B(BlockKind.Marquee, 0, 90, "HELLO SAKURA") }),
-        new StudioTemplate("圖示 + 文字 + 時鐘", new[] { B(BlockKind.Icon, 0, 10), B(BlockKind.Text, 10, 50, "HELLO"), B(BlockKind.Clock, 60, 30, color: "#F7D77A") }),
+        new StudioTemplate(L.T("Template.Blank"), Array.Empty<BlockState>()),
+        new StudioTemplate(L.T("Template.ClockDate"), new[] { B(BlockKind.Clock, 0, 60), B(BlockKind.Date, 60, 30, color: "#F7D77A") }),
+        new StudioTemplate(L.T("Template.Monitor"), new[] { B(BlockKind.Metric, 0, 60), B(BlockKind.Metric, 60, 30, metric: MetricKind.GpuTemp, color: "#F7D77A") }),
+        new StudioTemplate(L.T("Template.Marquee"), new[] { B(BlockKind.Marquee, 0, 90, "HELLO SAKURA") }),
+        new StudioTemplate(L.T("Template.IconTextClock"), new[] { B(BlockKind.Icon, 0, 10), B(BlockKind.Text, 10, 50, "HELLO"), B(BlockKind.Clock, 60, 30, color: "#F7D77A") }),
     };
 
     public IReadOnlyList<PaletteItem> Palette { get; } = new[]
     {
-        new PaletteItem(BlockKind.Text, "文字", "ABC"),
-        new PaletteItem(BlockKind.Clock, "時鐘", "12:00"),
-        new PaletteItem(BlockKind.Date, "日期", "14.12"),
-        new PaletteItem(BlockKind.Marquee, "跑馬燈", "A»»"),
-        new PaletteItem(BlockKind.Metric, "系統數值", "42%"),
-        new PaletteItem(BlockKind.Bar, "系統長條", "▮▮▯"),
-        new PaletteItem(BlockKind.Icon, "小圖示", "❀"),
+        new PaletteItem(BlockKind.Text, L.T("Block.Text"), "ABC"),
+        new PaletteItem(BlockKind.Clock, L.T("Block.Clock"), "12:00"),
+        new PaletteItem(BlockKind.Date, L.T("Block.Date"), "14.12"),
+        new PaletteItem(BlockKind.Marquee, L.T("Block.Marquee"), "A»»"),
+        new PaletteItem(BlockKind.Metric, L.T("Block.Metric"), "42%"),
+        new PaletteItem(BlockKind.Bar, L.T("Block.Bar"), "▮▮▯"),
+        new PaletteItem(BlockKind.Icon, L.T("Block.Icon"), "❀"),
     };
 
     [RelayCommand]
@@ -181,7 +182,7 @@ public partial class StudioViewModel : ObservableObject
     {
         Restore(template.Blocks);
         Selected = Blocks.FirstOrDefault();
-        Message = $"已套用範本「{template.Name}」。";
+        Message = L.F("Studio.TemplateApplied", template.Name);
     });
 
     /// <summary>Add a block where there is room; if the strip is full, halve the widest block to make room.</summary>
@@ -202,13 +203,13 @@ public partial class StudioViewModel : ObservableObject
             var widest = Blocks.OrderByDescending(b => b.Width).FirstOrDefault();
             if (widest is null || widest.Width < StudioBlockViewModel.MinWidth * 2 + 4)
             {
-                Error = "燈條已經放滿了。先刪掉或縮小一個區塊，再加新的。";
+                Error = L.T("Studio.Full");
                 return;
             }
             int half = widest.Width / 2;
             widest.Width -= half;                            // the existing block keeps the left part
             block = new StudioBlockViewModel(item.Kind) { DeviceX = widest.DeviceX + widest.Width, Width = half };
-            Message = $"為了放下新的「{block.KindName}」，把「{widest.KindName}」縮小了一半。";
+            Message = L.F("Studio.MadeRoom", block.KindName, widest.KindName);
         }
         if (item.Kind == BlockKind.Marquee) block.Text = "HELLO SAKURA";
         Track(block);
@@ -238,7 +239,7 @@ public partial class StudioViewModel : ObservableObject
         if (Selected is not { } block) return;
         Blocks.Remove(block);
         Selected = Blocks.FirstOrDefault();
-        Message = $"已刪除「{block.KindName}」。按「復原」可以找回。";
+        Message = L.F("Studio.Deleted", block.KindName);
     });
 
     // ---- dragging (columns are device columns) ------------------------------------------
@@ -338,7 +339,7 @@ public partial class StudioViewModel : ObservableObject
             && nx < o.DeviceX + o.Width && o.DeviceX < nx + nw && ny < o.Y + o.Height && o.Y < ny + nh);
         if (overlaps)
         {
-            Error = "這個位置會跟其他區塊重疊，請換個位置或先縮小旁邊的區塊。";
+            Error = L.T("Studio.Overlap");
             RaisePrecise();
             return;
         }
@@ -376,24 +377,24 @@ public partial class StudioViewModel : ObservableObject
         if (BuildProfile() is not { } profile) return;
         _tryOnPanel(profile);
         NotOnPanel = false;
-        Message = "已經放到燈條上了（還沒儲存）。";
+        Message = L.T("Studio.OnStrip");
     }
 
     [RelayCommand]
     private void Save()
     {
         if (BuildProfile() is not { } profile) return;
-        string name = string.IsNullOrWhiteSpace(DesignName) ? "我的設計" : DesignName.Trim();
+        string name = string.IsNullOrWhiteSpace(DesignName) ? L.T("Library.DefaultName") : DesignName.Trim();
         var saved = _saveToLibrary(name, profile, _libraryPath);
         if (saved is null)
         {
-            Error = "儲存失敗。";
+            Error = L.T("Studio.SaveFailed");
             return;
         }
         _libraryPath = saved;                    // later saves update this same item
         NotOnPanel = false;
         HasUnsavedChanges = false;
-        Message = $"已儲存到「我的畫面」：{name}，燈條也換成這個設計了。";
+        Message = L.F("Studio.Saved", name);
     }
 
     /// <summary>The design as a profile, or null (with a message) if a block cannot be drawn.</summary>
@@ -404,7 +405,7 @@ public partial class StudioViewModel : ObservableObject
         if (Blocks.FirstOrDefault(b => b.HasProblem) is { } bad)
         {
             Selected = bad;
-            Error = $"「{bad.KindName}」太窄了，放不下內容（紅色框）。請把它拉寬，或換成短一點的內容。";
+            Error = L.F("Studio.TooNarrow", bad.KindName);
             return null;
         }
         return new ProfileConfigV2 { Regions = Regions(Blocks) };
@@ -439,7 +440,7 @@ public partial class StudioViewModel : ObservableObject
             }
             catch
             {
-                b.Problem = "太窄了，放不下內容";
+                b.Problem = L.T("Studio.Problem");
             }
         }
         try
@@ -452,7 +453,7 @@ public partial class StudioViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Error = $"預覽失敗：{ex.Message}";
+            Error = L.F("Studio.PreviewFailed", ex.Message);
         }
     }
 
@@ -521,7 +522,7 @@ public partial class StudioViewModel : ObservableObject
         _redo.Push(_baseline);
         _baseline = _undo.Pop();
         Restore(_baseline);
-        AfterHistoryMove("已復原。");
+        AfterHistoryMove(L.T("Studio.Undone"));
     }
 
     [RelayCommand]
@@ -532,7 +533,7 @@ public partial class StudioViewModel : ObservableObject
         _undo.Push(_baseline);
         _baseline = _redo.Pop();
         Restore(_baseline);
-        AfterHistoryMove("已重做。");
+        AfterHistoryMove(L.T("Studio.Redone"));
     }
 
     private void AfterHistoryMove(string message)

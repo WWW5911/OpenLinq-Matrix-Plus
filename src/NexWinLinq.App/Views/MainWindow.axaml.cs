@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,7 +14,7 @@ namespace NexWinLinq.App.Views;
 
 public partial class MainWindow : Window
 {
-    private static readonly FilePickerFileType NexWinLinqFile = new($"{AppInfo.Name} 畫面或動畫") { Patterns = new[] { "*.json" } };
+    private static readonly FilePickerFileType NexWinLinqFile = new(L.F("File.Type", AppInfo.Name)) { Patterns = new[] { "*.json" } };
 
     private StudioWindow? _studio;
 
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
                 StartupRegistration.Apply(s.StartWithWindows);
             },
             restartAsAdmin: () => vm.RestartAsAdminCommand.Execute(null),
+            restartForLanguage: vm.RequestRestart,
             isElevated: vm.IsElevatedProcess,
             openLibraryFolder: () =>
             {
@@ -66,7 +68,7 @@ public partial class MainWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "選擇要匯入的畫面或動畫",
+            Title = L.T("File.ImportTitle"),
             AllowMultiple = false,
             FileTypeFilter = new List<FilePickerFileType> { NexWinLinqFile, FilePickerFileTypes.All },
         });
@@ -77,7 +79,7 @@ public partial class MainWindow : Window
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "存一份副本",
+            Title = L.T("File.SaveTitle"),
             SuggestedFileName = suggestedName,
             DefaultExtension = "json",
             FileTypeChoices = new List<FilePickerFileType> { NexWinLinqFile },

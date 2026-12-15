@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Rendering.Widgets;
 using NexWinLinq.Core.Runtime;
 
@@ -22,10 +23,12 @@ public partial class SettingsViewModel : ObservableObject
     private readonly bool _loading;
 
     private readonly Action? _openLibraryFolder;
+    private readonly Action? _restartForLanguage;
 
     public SettingsViewModel(AppSettings settings, Action<AppSettings> onChanged, Action restartAsAdmin, bool isElevated,
-        Action? openLibraryFolder = null)
+        Action? openLibraryFolder = null, Action? restartForLanguage = null)
     {
+        _restartForLanguage = restartForLanguage;
         _settings = settings;
         _onChanged = onChanged;
         _restartAsAdmin = restartAsAdmin;
@@ -33,6 +36,10 @@ public partial class SettingsViewModel : ObservableObject
         IsElevated = isElevated;
 
         _loading = true;
+        LanguageAuto = settings.Language == AppLanguage.Auto;
+        LanguageTraditional = settings.Language == AppLanguage.TraditionalChinese;
+        LanguageSimplified = settings.Language == AppLanguage.SimplifiedChinese;
+        LanguageEnglish = settings.Language == AppLanguage.English;
         StartWithWindows = settings.StartWithWindows;
         CloseAsk = settings.CloseAction == CloseAction.Ask;
         CloseBackground = settings.CloseAction == CloseAction.Background;
@@ -41,6 +48,37 @@ public partial class SettingsViewModel : ObservableObject
         WeekdayGerman = settings.WeekdayLanguage == WeekdayLanguage.German;
         _loading = false;
     }
+
+    // ---- 語言 ----------------------------------------------------------------
+
+    [ObservableProperty] private bool _languageAuto;
+    [ObservableProperty] private bool _languageTraditional;
+    [ObservableProperty] private bool _languageSimplified;
+    [ObservableProperty] private bool _languageEnglish;
+
+    partial void OnLanguageAutoChanged(bool value) { if (value) LanguagePicked(); }
+    partial void OnLanguageTraditionalChanged(bool value) { if (value) LanguagePicked(); }
+    partial void OnLanguageSimplifiedChanged(bool value) { if (value) LanguagePicked(); }
+    partial void OnLanguageEnglishChanged(bool value) { if (value) LanguagePicked(); }
+
+    private AppLanguage ChosenLanguage =>
+        LanguageTraditional ? AppLanguage.TraditionalChinese :
+        LanguageSimplified ? AppLanguage.SimplifiedChinese :
+        LanguageEnglish ? AppLanguage.English : AppLanguage.Auto;
+
+    /// <summary>The chosen language differs from the one on screen: offer to reopen.</summary>
+    public bool LanguageNeedsRestart => L.Resolve(ChosenLanguage) != L.Current;
+
+    public bool CanRestartForLanguage => _restartForLanguage is not null;
+
+    private void LanguagePicked()
+    {
+        OnPropertyChanged(nameof(LanguageNeedsRestart));
+        Push();
+    }
+
+    [RelayCommand]
+    private void RestartForLanguage() => _restartForLanguage?.Invoke();
 
     // ---- 一般 ----------------------------------------------------------------
 
@@ -68,8 +106,8 @@ public partial class SettingsViewModel : ObservableObject
     public bool CanElevate => !IsElevated;
 
     public string AdminStatus => IsElevated
-        ? "目前已用系統管理員身分執行，可以讀取溫度和風扇。"
-        : "目前沒有系統管理員權限：CPU 使用率和記憶體可以顯示，溫度和風扇會顯示「--」。";
+        ? L.T("Settings.AdminYes")
+        : L.T("Settings.AdminNo");
 
     [RelayCommand]
     private void RestartAsAdmin() => _restartAsAdmin();
@@ -93,6 +131,7 @@ public partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         _settings = _settings with
         {
+            Language = ChosenLanguage,
             StartWithWindows = StartWithWindows,
             CloseAction = CloseBackground ? CloseAction.Background : CloseExit ? CloseAction.Exit : CloseAction.Ask,
             WeekdayLanguage = WeekdayGerman ? WeekdayLanguage.German : WeekdayLanguage.English,

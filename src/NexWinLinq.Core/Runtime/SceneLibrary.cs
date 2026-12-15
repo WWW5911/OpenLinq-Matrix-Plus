@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
 
@@ -11,8 +12,8 @@ namespace NexWinLinq.Core.Runtime;
 /// </summary>
 public sealed class SceneLibrary
 {
-    public const string DesignSubtitle = "我的設計";
-    public const string AnimationSubtitle = "我的動畫";
+    public static string DesignSubtitle => L.T("Library.DesignSub");
+    public static string AnimationSubtitle => L.T("Library.AnimationSub");
 
     public static string DefaultFolder => Path.Combine(AppInfo.DataDirectory, "Library");
 
@@ -58,9 +59,9 @@ public sealed class SceneLibrary
     {
         string text;
         try { text = File.ReadAllText(sourcePath); }
-        catch { throw new ImportException("讀不到這個檔案。"); }
+        catch { throw new ImportException(L.T("Library.CantRead")); }
 
-        var kind = Detect(text) ?? throw new ImportException($"這個檔案不是 {AppInfo.Name} 的畫面或動畫。");
+        var kind = Detect(text) ?? throw new ImportException(L.F("Library.NotOurs", AppInfo.Name));
         try
         {
             if (kind == SceneKind.Animation) FrameAnimationLoader.Load(text);
@@ -68,7 +69,7 @@ public sealed class SceneLibrary
         }
         catch (Exception ex)
         {
-            throw new ImportException($"檔案內容有問題，無法使用。（{ex.Message}）");
+            throw new ImportException(L.F("Library.Broken", ex.Message));
         }
 
         Directory.CreateDirectory(Folder);
@@ -88,7 +89,7 @@ public sealed class SceneLibrary
 
     public SceneEntry Rename(SceneEntry entry, string newName)
     {
-        if (entry.Path is null || !Contains(entry.Path)) throw new ImportException("只能重新命名「我的畫面」裡的項目。");
+        if (entry.Path is null || !Contains(entry.Path)) throw new ImportException(L.T("Library.OnlyRenameMine"));
         string clean = Clean(newName);
         if (string.Equals(clean, DisplayName(entry.Path), StringComparison.Ordinal)) return entry;
         string target = UniquePath(clean);
@@ -98,7 +99,7 @@ public sealed class SceneLibrary
 
     public void Delete(SceneEntry entry)
     {
-        if (entry.Path is null || !Contains(entry.Path)) throw new ImportException("只能刪除「我的畫面」裡的項目。");
+        if (entry.Path is null || !Contains(entry.Path)) throw new ImportException(L.T("Library.OnlyDeleteMine"));
         File.Delete(entry.Path);
     }
 
@@ -119,7 +120,7 @@ public sealed class SceneLibrary
     {
         foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
         name = name.Trim().TrimEnd('.');
-        return name.Length == 0 ? "我的設計" : name;
+        return name.Length == 0 ? L.T("Library.DefaultName") : name;
     }
 
     private string UniquePath(string name)

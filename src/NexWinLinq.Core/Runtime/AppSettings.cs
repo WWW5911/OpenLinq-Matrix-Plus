@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Rendering.Widgets;
 
 namespace NexWinLinq.Core.Runtime;
@@ -12,6 +13,9 @@ public sealed record AppSettings
 {
     public CloseAction CloseAction { get; init; } = CloseAction.Ask;
 
+    /// <summary>Interface language; Auto follows the Windows display language.</summary>
+    public AppLanguage Language { get; init; } = AppLanguage.Auto;
+
     /// <summary>Start the tray runner at sign-in, so the panel comes back after a reboot.</summary>
     public bool StartWithWindows { get; init; } = true;
 
@@ -23,7 +27,7 @@ public sealed record AppSettings
     public SceneSelection Scene { get; init; } = new();
 }
 
-/// <summary>Reads and writes <see cref="AppSettings"/> as JSON under %LOCALAPPDATA%\NexWinLinq.</summary>
+/// <summary>Reads and writes <see cref="AppSettings"/> as JSON in <see cref="AppInfo.DataDirectory"/>.</summary>
 public static class AppSettingsStore
 {
     private static readonly JsonSerializerOptions Options = new()

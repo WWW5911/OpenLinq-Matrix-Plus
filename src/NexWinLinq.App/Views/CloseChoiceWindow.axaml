@@ -1,30 +1,31 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:NexWinLinq.App.Localization"
         xmlns:ctl="using:NexWinLinq.App.Controls"
         x:Class="NexWinLinq.App.Views.CloseChoiceWindow"
         Width="440" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner"
-        Title="關閉 OpenLinq Matrix Plus"
+        Title="{i18n:T Close.Title}"
         Background="{DynamicResource WindowBackgroundBrush}">
   <Border Padding="24">
     <StackPanel Spacing="16">
       <StackPanel Orientation="Horizontal" Spacing="12">
         <ctl:BlossomIcon Width="32" Height="32" VerticalAlignment="Top" />
-        <TextBlock Text="要讓燈條繼續顯示嗎？" FontSize="18" FontWeight="Bold"
+        <TextBlock Text="{i18n:T Close.Question}" FontSize="18" FontWeight="Bold"
                    Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
       </StackPanel>
 
       <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" Foreground="{DynamicResource TextPrimaryBrush}"
-                 Text="縮到右下角後，視窗會關閉，但燈條會繼續顯示目前的畫面，而且幾乎不佔電腦資源（約 10 MB）。點右下角的櫻花圖示就能再打開。" />
+                 Text="{i18n:T Close.Explain}" />
 
-      <CheckBox Name="RememberBox" IsChecked="True" Content="記住我的選擇（可以在「設定」修改）"
+      <CheckBox Name="RememberBox" IsChecked="True" Content="{i18n:T Close.Remember}"
                 Foreground="{DynamicResource TextSecondaryBrush}" />
 
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-        <Button Classes="ghost" Content="取消" Click="OnCancel" />
-        <Button Classes="ghost" Content="完全關閉" Click="OnFullyClose" />
-        <Button Classes="sakura" Content="縮到右下角" Click="OnBackground" IsDefault="True" />
+        <Button Classes="ghost" Content="{i18n:T Close.Cancel}" Click="OnCancel" />
+        <Button Classes="ghost" Content="{i18n:T Close.Exit}" Click="OnFullyClose" />
+        <Button Classes="sakura" Content="{i18n:T Close.Background}" Click="OnBackground" IsDefault="True" />
       </StackPanel>
     </StackPanel>
   </Border>

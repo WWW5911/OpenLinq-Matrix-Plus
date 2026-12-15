@@ -26,7 +26,11 @@ public sealed record SessionState
 {
     public const int CurrentVersion = 1;
 
-    /// <summary>Label of a session showing a layout from the designer (not one of the cards).</summary>
+    /// <summary>
+    /// Marks a session whose profile is an unsaved studio design. Stored in session.json,
+    /// so it is an identifier and stays the same in every language (shown as
+    /// L.T("Scene.CustomDesign")).
+    /// </summary>
     public const string CustomDesignLabel = "自訂設計";
 
     public SessionMode Mode { get; init; } = SessionMode.Profile;

@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:NexWinLinq.App.Localization"
         xmlns:vm="using:NexWinLinq.App.ViewModels"
         x:Class="NexWinLinq.App.Views.StudioWindow"
         x:DataType="vm:StudioViewModel"
         Width="1100" Height="880" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterOwner"
-        Title="設計工作室"
+        Title="{i18n:T Studio.Title}"
         Background="{DynamicResource WindowBackgroundBrush}">
 
   <Window.Styles>
@@ -88,23 +89,23 @@
 
     <!-- top bar -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,12">
-      <Button Classes="ghost" Content="← 回主畫面" Click="OnBack" VerticalAlignment="Center" />
+      <Button Classes="ghost" Content="{i18n:T Studio.Back}" Click="OnBack" VerticalAlignment="Center" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="16,0,0,0" VerticalAlignment="Center">
-        <TextBlock Text="設計工作室" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-        <TextBox Text="{Binding DesignName}" Watermark="幫這個設計取個名字" Width="200" VerticalAlignment="Center" />
+        <TextBlock Text="{i18n:T Studio.Title}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+        <TextBox Text="{Binding DesignName}" Watermark="{i18n:T Studio.NameWatermark}" Width="200" VerticalAlignment="Center" />
       </StackPanel>
       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
-        <Button Classes="ghost" Content="復原" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
-        <Button Classes="ghost" Content="重做" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
-        <Button Classes="ghost" Content="放到燈條上試試" Command="{Binding TryOnPanelCommand}"
+        <Button Classes="ghost" Content="{i18n:T Studio.Undo}" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}" />
+        <Button Classes="ghost" Content="{i18n:T Studio.Redo}" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}" />
+        <Button Classes="ghost" Content="{i18n:T Studio.Try}" Command="{Binding TryOnPanelCommand}"
                 BorderBrush="{DynamicResource SakuraAccentBrush}" Foreground="{DynamicResource SakuraAccentBrush}" />
-        <Button Classes="sakura" Content="儲存到我的畫面" Command="{Binding SaveCommand}" />
+        <Button Classes="sakura" Content="{i18n:T Studio.Save}" Command="{Binding SaveCommand}" />
       </StackPanel>
     </Grid>
 
     <!-- templates -->
     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-      <TextBlock Text="從範本開始：" Classes="muted" VerticalAlignment="Center" />
+      <TextBlock Text="{i18n:T Studio.FromTemplate}" Classes="muted" VerticalAlignment="Center" />
       <ItemsControl ItemsSource="{Binding Templates}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
@@ -123,8 +124,8 @@
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,12">
       <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="燈條" Classes="h2" />
-          <TextBlock Grid.Column="1" Classes="muted" Text="拖曳區塊移動，拉左右邊緣調整寬度。區塊不會重疊，碰到旁邊的會停住。" />
+          <TextBlock Text="{i18n:T Studio.Strip}" Classes="h2" />
+          <TextBlock Grid.Column="1" Classes="muted" Text="{i18n:T Studio.DragHint}" />
         </Grid>
         <Panel Name="StripCanvas" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="{Binding StripGap}">
@@ -166,22 +167,22 @@
           </ItemsControl>
         </Panel>
         <Grid ColumnDefinitions="2*,*" Width="{Binding CanvasWidth}" HorizontalAlignment="Center">
-          <TextBlock Text="60 格的燈條" Classes="muted" HorizontalAlignment="Center" />
-          <TextBlock Grid.Column="1" Text="30 格的燈條" Classes="muted" HorizontalAlignment="Center" />
+          <TextBlock Text="{i18n:T Common.Strip60}" Classes="muted" HorizontalAlignment="Center" />
+          <TextBlock Grid.Column="1" Text="{i18n:T Common.Strip30}" Classes="muted" HorizontalAlignment="Center" />
         </Grid>
 
         <Border Classes="warn" IsVisible="{Binding ConfirmingClose}">
           <StackPanel Spacing="8">
-            <TextBlock Text="這個設計還沒儲存。要先儲存嗎？" FontWeight="Bold" />
+            <TextBlock Text="{i18n:T Studio.UnsavedQuestion}" FontWeight="Bold" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="sakura" Content="儲存到我的畫面並離開" Command="{Binding SaveAndCloseCommand}" />
-              <Button Classes="ghost" Content="不儲存，直接離開" Command="{Binding DiscardAndCloseCommand}" />
-              <Button Classes="ghost" Content="繼續編輯" Command="{Binding KeepEditingCommand}" />
+              <Button Classes="sakura" Content="{i18n:T Studio.SaveAndLeave}" Command="{Binding SaveAndCloseCommand}" />
+              <Button Classes="ghost" Content="{i18n:T Studio.Discard}" Command="{Binding DiscardAndCloseCommand}" />
+              <Button Classes="ghost" Content="{i18n:T Studio.KeepEditing}" Command="{Binding KeepEditingCommand}" />
             </StackPanel>
           </StackPanel>
         </Border>
         <Border Classes="warn" IsVisible="{Binding NotOnPanel}">
-          <TextBlock Text="這裡的變化還沒放上燈條。按「放到燈條上試試」先看看，滿意再「儲存到我的畫面」。" />
+          <TextBlock Text="{i18n:T Studio.NotOnStrip}" />
         </Border>
         <Border Background="#1F3A2A" CornerRadius="10" Padding="12,8"
                 IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -198,8 +199,8 @@
     <Grid ColumnDefinitions="250,*">
       <Border Classes="card" Margin="0,0,12,0" VerticalAlignment="Top">
         <StackPanel Spacing="6">
-          <TextBlock Text="元件" Classes="h2" />
-          <TextBlock Text="點一下就會加到燈條上，再拖曳調整位置和寬度。" Classes="muted" Margin="0,0,0,6" />
+          <TextBlock Text="{i18n:T Studio.Palette}" Classes="h2" />
+          <TextBlock Text="{i18n:T Studio.PaletteHint}" Classes="muted" Margin="0,0,0,6" />
           <ItemsControl ItemsSource="{Binding Palette}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:PaletteItem">
@@ -221,75 +222,75 @@
         <Border Classes="card">
           <Panel>
             <TextBlock IsVisible="{Binding !HasSelection}" Classes="muted"
-                       Text="點一下燈條上的區塊來調整它，或從左邊加一個新的。" />
+                       Text="{i18n:T Studio.NoSelection}" />
 
             <StackPanel IsVisible="{Binding HasSelection}" Spacing="14">
-              <TextBlock Text="{Binding Selected.KindName, StringFormat='選取的區塊：{0}'}" Classes="h2" />
+              <TextBlock Text="{Binding Selected.KindName, StringFormat={i18n:T Studio.Selected}}" Classes="h2" />
               <Border Classes="warn" IsVisible="{Binding Selected.CrossesGap}">
-                <TextBlock Text="這個區塊跨過兩條燈條中間的縫隙，內容會被切開。可以把它拖到同一條燈條裡。" />
+                <TextBlock Text="{i18n:T Studio.CrossesGap}" />
               </Border>
 
               <!-- text / marquee -->
               <StackPanel IsVisible="{Binding Selected.HasText}" Spacing="8">
-                <TextBlock Text="文字" Classes="label" />
-                <TextBox Text="{Binding Selected.Text}" Watermark="例如 HELLO" />
+                <TextBlock Text="{i18n:T Scene.Text}" Classes="label" />
+                <TextBox Text="{Binding Selected.Text}" Watermark="{i18n:T Common.TextExample}" />
                 <Border Classes="warn" IsVisible="{Binding Selected.TextUnsupportedHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <TextBlock Text="{Binding Selected.TextUnsupportedHint}" />
                 </Border>
-                <TextBlock IsVisible="{Binding Selected.TextLowercaseHint}" Text="小寫已自動改成大寫（燈條沒有小寫字型）。" Classes="muted" />
+                <TextBlock IsVisible="{Binding Selected.TextLowercaseHint}" Text="{i18n:T Common.LowercaseHint}" Classes="muted" />
                 <Border Classes="warn" IsVisible="{Binding Selected.TextTooLong}">
-                  <TextBlock Text="文字太長，這個區塊放不下。可以把區塊拉寬，或改用跑馬燈。" />
+                  <TextBlock Text="{i18n:T Studio.TextTooLong}" />
                 </Border>
               </StackPanel>
               <StackPanel IsVisible="{Binding Selected.IsMarquee}" Spacing="4">
-                <TextBlock Text="捲動速度" Classes="label" />
+                <TextBlock Text="{i18n:T Studio.ScrollSpeed}" Classes="label" />
                 <Slider Minimum="3" Maximum="30" Value="{Binding Selected.Speed}" />
               </StackPanel>
 
               <!-- alignment (text, icon) -->
               <StackPanel IsVisible="{Binding Selected.HasAlignment}" Spacing="6">
-                <TextBlock Text="位置" Classes="label" />
+                <TextBlock Text="{i18n:T Common.Position}" Classes="label" />
                 <StackPanel Orientation="Horizontal" Spacing="18">
-                  <RadioButton GroupName="studioAlign" Content="靠左" IsChecked="{Binding Selected.AlignLeft}" />
-                  <RadioButton GroupName="studioAlign" Content="置中" IsChecked="{Binding Selected.AlignCenter}" />
-                  <RadioButton GroupName="studioAlign" Content="靠右" IsChecked="{Binding Selected.AlignRight}" />
+                  <RadioButton GroupName="studioAlign" Content="{i18n:T Common.AlignLeft}" IsChecked="{Binding Selected.AlignLeft}" />
+                  <RadioButton GroupName="studioAlign" Content="{i18n:T Common.AlignCenter}" IsChecked="{Binding Selected.AlignCenter}" />
+                  <RadioButton GroupName="studioAlign" Content="{i18n:T Common.AlignRight}" IsChecked="{Binding Selected.AlignRight}" />
                 </StackPanel>
               </StackPanel>
 
               <!-- clock -->
               <StackPanel IsVisible="{Binding Selected.IsClock}" Spacing="8">
-                <TextBlock Text="時間格式" Classes="label" />
+                <TextBlock Text="{i18n:T Common.TimeFormat}" Classes="label" />
                 <StackPanel Orientation="Horizontal" Spacing="18">
-                  <RadioButton GroupName="studioHour" Content="24 小時" IsChecked="{Binding Selected.Hour24}" />
-                  <RadioButton GroupName="studioHour" Content="12 小時" IsChecked="{Binding Selected.Hour12}" />
+                  <RadioButton GroupName="studioHour" Content="{i18n:T Studio.Hour24}" IsChecked="{Binding Selected.Hour24}" />
+                  <RadioButton GroupName="studioHour" Content="{i18n:T Studio.Hour12}" IsChecked="{Binding Selected.Hour12}" />
                 </StackPanel>
-                <ToggleSwitch IsChecked="{Binding Selected.ShowSeconds}" Content="顯示秒數" OnContent="開" OffContent="關" />
+                <ToggleSwitch IsChecked="{Binding Selected.ShowSeconds}" Content="{i18n:T Common.ShowSeconds}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
               </StackPanel>
 
               <!-- date -->
               <StackPanel IsVisible="{Binding Selected.IsDate}" Spacing="6">
-                <TextBlock Text="日期格式" Classes="label" />
-                <RadioButton GroupName="studioDate" Content="日.月.年（14.12.2026）" IsChecked="{Binding Selected.DateFull}" />
-                <RadioButton GroupName="studioDate" Content="日.月.年 短（14.12.26）" IsChecked="{Binding Selected.DateShort}" />
-                <RadioButton GroupName="studioDate" Content="日.月（14.12.）" IsChecked="{Binding Selected.DateDayMonth}" />
-                <RadioButton GroupName="studioDate" Content="星期 日.月（MON 14.12.）" IsChecked="{Binding Selected.DateWeekday}" />
+                <TextBlock Text="{i18n:T Common.DateFormat}" Classes="label" />
+                <RadioButton GroupName="studioDate" Content="{i18n:T Studio.DateFull}" IsChecked="{Binding Selected.DateFull}" />
+                <RadioButton GroupName="studioDate" Content="{i18n:T Studio.DateShort}" IsChecked="{Binding Selected.DateShort}" />
+                <RadioButton GroupName="studioDate" Content="{i18n:T Studio.DateDayMonth}" IsChecked="{Binding Selected.DateDayMonth}" />
+                <RadioButton GroupName="studioDate" Content="{i18n:T Studio.DateWeekday}" IsChecked="{Binding Selected.DateWeekday}" />
               </StackPanel>
 
               <!-- metric / bar -->
               <StackPanel IsVisible="{Binding Selected.IsMetric}" Spacing="6">
-                <TextBlock Text="顯示什麼" Classes="label" />
+                <TextBlock Text="{i18n:T Studio.WhatToShow}" Classes="label" />
                 <ComboBox ItemsSource="{Binding Selected.Metrics}" SelectedItem="{Binding Selected.MetricOption}" MinWidth="200" />
               </StackPanel>
 
               <!-- icon -->
               <StackPanel IsVisible="{Binding Selected.IsIcon}" Spacing="6">
-                <TextBlock Text="圖示" Classes="label" />
+                <TextBlock Text="{i18n:T Studio.Icon}" Classes="label" />
                 <ComboBox ItemsSource="{Binding Selected.Icons}" SelectedItem="{Binding Selected.IconOption}" MinWidth="200" />
               </StackPanel>
 
               <!-- colour -->
               <StackPanel Spacing="8">
-                <TextBlock Text="顏色" Classes="label" />
+                <TextBlock Text="{i18n:T Common.Color}" Classes="label" />
                 <ItemsControl ItemsSource="{Binding Swatches}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -305,25 +306,25 @@
                 </ItemsControl>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <ColorPicker Color="{Binding Selected.ColorValue}" IsAlphaVisible="False" />
-                  <TextBlock Text="其他顏色" VerticalAlignment="Center" Classes="muted" />
+                  <TextBlock Text="{i18n:T Common.OtherColor}" VerticalAlignment="Center" Classes="muted" />
                 </StackPanel>
               </StackPanel>
 
               <!-- precise position -->
-              <Expander Header="進階：精確位置" HorizontalAlignment="Stretch">
+              <Expander Header="{i18n:T Studio.Precise}" HorizontalAlignment="Stretch">
                 <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto" Margin="0,4">
-                  <TextBlock Text="從第幾格" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
+                  <TextBlock Text="{i18n:T Studio.FromColumn}" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
                   <NumericUpDown Grid.Column="1" Value="{Binding PreciseX}" Minimum="0" Maximum="86" Increment="1" FormatString="0" Margin="0,0,16,8" />
-                  <TextBlock Grid.Column="2" Text="寬（格）" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
+                  <TextBlock Grid.Column="2" Text="{i18n:T Studio.WidthCells}" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,8" />
                   <NumericUpDown Grid.Column="3" Value="{Binding PreciseWidth}" Minimum="4" Maximum="90" Increment="1" FormatString="0" Margin="0,0,0,8" />
-                  <TextBlock Grid.Row="1" Text="從上面第幾格" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Row="1" Text="{i18n:T Studio.FromRow}" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding PreciseY}" Minimum="0" Maximum="9" Increment="1" FormatString="0" Margin="0,0,16,0" />
-                  <TextBlock Grid.Row="1" Grid.Column="2" Text="高（格）" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
+                  <TextBlock Grid.Row="1" Grid.Column="2" Text="{i18n:T Studio.HeightCells}" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <NumericUpDown Grid.Row="1" Grid.Column="3" Value="{Binding PreciseHeight}" Minimum="1" Maximum="10" Increment="1" FormatString="0" />
                 </Grid>
               </Expander>
 
-              <Button Classes="ghost" Content="刪除這個區塊（可按「復原」找回）" Command="{Binding DeleteSelectedCommand}"
+              <Button Classes="ghost" Content="{i18n:T Studio.DeleteBlock}" Command="{Binding DeleteSelectedCommand}"
                       Foreground="#FFB3BE" HorizontalAlignment="Left" />
             </StackPanel>
           </Panel>

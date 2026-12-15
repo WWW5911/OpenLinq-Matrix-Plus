@@ -1,4 +1,5 @@
 using NexWinLinq.Core;
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Hardware;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Rendering.Animation;
@@ -53,6 +54,7 @@ public static class BackgroundHost
         {
             _mutex = mutex;
             _settings = AppSettingsStore.Load();
+            L.Use(_settings.Language);                                 // tray menu in the chosen language
             _session = SessionStore.TryLoad();
             _entries = SceneCatalog.AllEntries(new SceneLibrary());   // built-ins + 我的畫面
             if (_session is { Mode: SessionMode.Profile, Label: SessionState.CustomDesignLabel, Profile: { } custom })
@@ -70,8 +72,7 @@ public static class BackgroundHost
                     onLeftClick: () => Finish(ExitReason.OpenGui),
                     onExternal: code => { if (code == ExternalHandoff) Finish(ExitReason.Handoff); },
                     onSessionEnding: () => StopPanel());
-                _tray.ShowBalloon($"{AppInfo.Name} 在這裡繼續運行",
-                    "燈條會繼續顯示。點右下角的櫻花圖示可以打開視窗；看不到圖示的話，按工作列上的 ^ 展開。");
+                _tray.ShowBalloon(L.F("Tray.BalloonTitle", AppInfo.Name), L.T("Tray.BalloonText"));
 
                 // A GUI started elsewhere sets this event to ask for the panel back.
                 wait = ThreadPool.RegisterWaitForSingleObject(handoff,
@@ -251,35 +252,35 @@ public static class BackgroundHost
             {
                 new(CmdStatus, StatusLine(), Enabled: false),
                 TrayMenuItem.Separator,
-                new(CmdOpen, $"開啟 {AppInfo.Name}"),
+                new(CmdOpen, L.F("Tray.Open", AppInfo.Name)),
             };
             if (_player is not null)
-                items.Add(new(CmdTogglePause, _player.IsPaused ? "繼續播放動畫" : "暫停動畫"));
+                items.Add(new(CmdTogglePause, _player.IsPaused ? L.T("Tray.Resume") : L.T("Tray.Pause")));
 
             var current = _customProfile is null ? SceneCatalog.Find(_entries, _settings.Scene) : null;
             var choices = _entries.Select((e, i) => new TrayMenuItem(CmdSwitchBase + i, e.Title,
                 Checked: ReferenceEquals(e, current))).ToList();
-            items.Add(new TrayMenuItem(0, "換成其他畫面", Children: choices));
+            items.Add(new TrayMenuItem(0, L.T("Tray.SwitchTo"), Children: choices));
 
             items.Add(TrayMenuItem.Separator);
-            items.Add(new(CmdExit, "完全退出"));
+            items.Add(new(CmdExit, L.T("Tray.Exit")));
             return items;
         }
 
         private string CurrentTitle()
         {
-            if (_customProfile is not null) return SessionState.CustomDesignLabel;
-            return SceneCatalog.Find(_entries, _settings.Scene)?.Title ?? "畫面";
+            if (_customProfile is not null) return L.T("Scene.CustomDesign");
+            return SceneCatalog.Find(_entries, _settings.Scene)?.Title ?? L.T("Scene.Generic");
         }
 
         private string StatusLine()
         {
             if (_player is not null)
-                return $"正在顯示：{CurrentTitle()} · 每秒 {_settings.Scene.AnimationFps:0.0} 張{(_player.IsPaused ? "（暫停）" : "")}";
-            return $"正在顯示：{CurrentTitle()}";
+                return L.F("Tray.ShowingAnimation", CurrentTitle(), _settings.Scene.AnimationFps) + (_player.IsPaused ? L.T("Tray.Paused") : "");
+            return L.F("Tray.Showing", CurrentTitle());
         }
 
-        private string Tooltip() => $"{AppInfo.Name} · 背景運行\n{StatusLine()}";
+        private string Tooltip() => L.F("Tray.Tooltip", AppInfo.Name) + "\n" + StatusLine();
     }
 }
 

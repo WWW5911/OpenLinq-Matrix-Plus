@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -117,13 +118,13 @@ public partial class StudioBlockViewModel : ObservableObject
 
     public static string NameOf(BlockKind kind) => kind switch
     {
-        BlockKind.Text => "文字",
-        BlockKind.Marquee => "跑馬燈",
-        BlockKind.Clock => "時鐘",
-        BlockKind.Date => "日期",
-        BlockKind.Metric => "系統數值",
-        BlockKind.Bar => "系統長條",
-        _ => "小圖示",
+        BlockKind.Text => L.T("Block.Text"),
+        BlockKind.Marquee => L.T("Block.Marquee"),
+        BlockKind.Clock => L.T("Block.Clock"),
+        BlockKind.Date => L.T("Block.Date"),
+        BlockKind.Metric => L.T("Block.Metric"),
+        BlockKind.Bar => L.T("Block.Bar"),
+        _ => L.T("Block.Icon"),
     };
 
     public bool IsText => Kind == BlockKind.Text;
@@ -166,23 +167,23 @@ public partial class StudioBlockViewModel : ObservableObject
 
     public static IReadOnlyList<LabeledOption<MetricKind>> MetricOptions { get; } = new[]
     {
-        new LabeledOption<MetricKind>(MetricKind.CpuLoad, "CPU 使用率"),
-        new LabeledOption<MetricKind>(MetricKind.CpuTemp, "CPU 溫度"),
-        new LabeledOption<MetricKind>(MetricKind.GpuLoad, "GPU 使用率"),
-        new LabeledOption<MetricKind>(MetricKind.GpuTemp, "GPU 溫度"),
-        new LabeledOption<MetricKind>(MetricKind.MemoryUsed, "記憶體使用率"),
-        new LabeledOption<MetricKind>(MetricKind.FanRpm, "風扇轉速"),
+        new LabeledOption<MetricKind>(MetricKind.CpuLoad, L.T("Metric.CpuLoad")),
+        new LabeledOption<MetricKind>(MetricKind.CpuTemp, L.T("Metric.CpuTemp")),
+        new LabeledOption<MetricKind>(MetricKind.GpuLoad, L.T("Metric.GpuLoad")),
+        new LabeledOption<MetricKind>(MetricKind.GpuTemp, L.T("Metric.GpuTemp")),
+        new LabeledOption<MetricKind>(MetricKind.MemoryUsed, L.T("Metric.Memory")),
+        new LabeledOption<MetricKind>(MetricKind.FanRpm, L.T("Metric.Fan")),
     };
 
     public static IReadOnlyList<LabeledOption<IconGlyph>> IconOptions { get; } = new[]
     {
-        new LabeledOption<IconGlyph>(IconGlyph.Blossom, "櫻花"),
-        new LabeledOption<IconGlyph>(IconGlyph.Heart, "愛心"),
+        new LabeledOption<IconGlyph>(IconGlyph.Blossom, L.T("Icon.Blossom")),
+        new LabeledOption<IconGlyph>(IconGlyph.Heart, L.T("Icon.Heart")),
         new LabeledOption<IconGlyph>(IconGlyph.Cpu, "CPU"),
-        new LabeledOption<IconGlyph>(IconGlyph.Gpu, "顯示卡"),
-        new LabeledOption<IconGlyph>(IconGlyph.Thermometer, "溫度計"),
-        new LabeledOption<IconGlyph>(IconGlyph.Fan, "風扇"),
-        new LabeledOption<IconGlyph>(IconGlyph.Memory, "記憶體"),
+        new LabeledOption<IconGlyph>(IconGlyph.Gpu, L.T("Icon.Gpu")),
+        new LabeledOption<IconGlyph>(IconGlyph.Thermometer, L.T("Icon.Thermometer")),
+        new LabeledOption<IconGlyph>(IconGlyph.Fan, L.T("Icon.Fan")),
+        new LabeledOption<IconGlyph>(IconGlyph.Memory, L.T("Icon.Memory")),
     };
 
     public IReadOnlyList<LabeledOption<MetricKind>> Metrics => MetricOptions;
@@ -218,7 +219,7 @@ public partial class StudioBlockViewModel : ObservableObject
         get
         {
             var a = TextSupport.Analyze(Text ?? "");
-            return a.HasUnsupported ? $"「{a.Unsupported}」無法顯示：燈條只有英文字母、數字和少數符號，會被略過。" : null;
+            return a.HasUnsupported ? L.F("Studio.BlockUnsupported", a.Unsupported) : null;
         }
     }
 

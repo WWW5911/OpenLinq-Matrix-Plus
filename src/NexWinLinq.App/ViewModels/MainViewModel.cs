@@ -18,6 +18,7 @@ using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Fonts;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Runtime;
 
 namespace NexWinLinq.App.ViewModels;
@@ -99,17 +100,17 @@ public partial class MainViewModel : ObservableObject
 
         Swatches = new[]
         {
-            new SwatchViewModel("#F2A3C3", "櫻花粉"), new SwatchViewModel("#FFFFFF", "白"),
-            new SwatchViewModel("#F7D77A", "金"), new SwatchViewModel("#8FD3FF", "天空藍"),
-            new SwatchViewModel("#9CF0B5", "薄荷綠"), new SwatchViewModel("#FF8A7A", "珊瑚紅"),
-            new SwatchViewModel("#C9A7FF", "薰衣草紫"),
+            new SwatchViewModel("#F2A3C3", L.T("Swatch.Sakura")), new SwatchViewModel("#FFFFFF", L.T("Swatch.White")),
+            new SwatchViewModel("#F7D77A", L.T("Swatch.Gold")), new SwatchViewModel("#8FD3FF", L.T("Swatch.Sky")),
+            new SwatchViewModel("#9CF0B5", L.T("Swatch.Mint")), new SwatchViewModel("#FF8A7A", L.T("Swatch.Coral")),
+            new SwatchViewModel("#C9A7FF", L.T("Swatch.Lavender")),
         };
         DateOptions = new[]
         {
-            new DateOptionViewModel(DateFormat.DayMonthFullYear, "日.月.年", OnDatePicked),
-            new DateOptionViewModel(DateFormat.DayMonthShortYear, "日.月.年（短）", OnDatePicked),
-            new DateOptionViewModel(DateFormat.DayMonth, "日.月", OnDatePicked),
-            new DateOptionViewModel(DateFormat.WeekdayDayMonth, "星期 日.月", OnDatePicked),
+            new DateOptionViewModel(DateFormat.DayMonthFullYear, L.T("Date.DMY"), OnDatePicked),
+            new DateOptionViewModel(DateFormat.DayMonthShortYear, L.T("Date.DMYShort"), OnDatePicked),
+            new DateOptionViewModel(DateFormat.DayMonth, L.T("Date.DM"), OnDatePicked),
+            new DateOptionViewModel(DateFormat.WeekdayDayMonth, L.T("Date.WeekdayDM"), OnDatePicked),
         };
 
         UpdatePreview(new byte[Matrix900.FrameSize]);
@@ -148,7 +149,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var entry in SceneCatalog.AllEntries(_library))
             Cards.Add(new SceneCardViewModel(entry.Kind, entry.Title, entry.Subtitle, entry.Path,
                 isLibraryItem: _library.Contains(entry.Path)));
-        Cards.Add(new SceneCardViewModel(SceneKind.Design, "自己設計一個", "", isAddCard: true));
+        Cards.Add(new SceneCardViewModel(SceneKind.Design, L.T("Main.AddCard"), "", isAddCard: true));
         foreach (var card in Cards)
         {
             RenderThumbnail(card);
@@ -230,10 +231,10 @@ public partial class MainViewModel : ObservableObject
             var entry = _library.Import(path);
             RebuildCards();
             if (Cards.FirstOrDefault(c => c.Path == entry.Path) is { } card) SelectCard(card);
-            Notice = $"已加入「我的畫面」：{entry.Title}";
+            Notice = L.F("Main.Imported", entry.Title);
         }
         catch (SceneLibrary.ImportException ex) { ErrorText = ex.Message; }
-        catch (Exception ex) { ErrorText = "匯入失敗。"; LastError = ex.ToString(); }
+        catch (Exception ex) { ErrorText = L.T("Main.ImportFailed"); LastError = ex.ToString(); }
     }
 
     [RelayCommand]
@@ -253,7 +254,7 @@ public partial class MainViewModel : ObservableObject
                 PreviewTitle = now.Title;
                 RenameText = now.Title;
             }
-            Notice = "已重新命名。";
+            Notice = L.T("Main.Renamed");
             ScheduleSave();
         }
         catch (Exception ex) { ErrorText = ex.Message; }
@@ -269,9 +270,9 @@ public partial class MainViewModel : ObservableObject
         try
         {
             File.Copy(source, target, overwrite: true);
-            Notice = $"已存成 {Path.GetFileName(target)}，可以把這個檔案傳給朋友。";
+            Notice = L.F("Main.Shared", Path.GetFileName(target));
         }
-        catch (Exception ex) { ErrorText = "存檔失敗。"; LastError = ex.ToString(); }
+        catch (Exception ex) { ErrorText = L.T("Main.SaveFailed"); LastError = ex.ToString(); }
     }
 
     /// <summary>Delete asks once more first (ConfirmingDelete), so a slip of the mouse loses nothing.</summary>
@@ -294,7 +295,7 @@ public partial class MainViewModel : ObservableObject
             SelectedCard = null;
             RebuildCards();
             SelectCard(Cards.First());
-            Notice = $"已刪除「{card.Title}」。";
+            Notice = L.F("Main.Deleted", card.Title);
         }
         catch (Exception ex) { ErrorText = ex.Message; }
     }
@@ -430,7 +431,7 @@ public partial class MainViewModel : ObservableObject
     {
         var a = TextSupport.Analyze(TextContent ?? "");
         TextUnsupportedHint = a.HasUnsupported
-            ? $"「{a.Unsupported}」無法顯示：燈條的字型只有英文字母、數字和 {TextSupport.SupportedSymbols} 這幾個符號，中文會被略過。"
+            ? L.F("Main.Unsupported", a.Unsupported, TextSupport.SupportedSymbols)
             : null;
         TextLowercaseHint = a.HadLowercase;
         TextTooLong = !Marquee && !TextSupport.FitsWidth(a.Displayable.Trim());
@@ -465,6 +466,16 @@ public partial class MainViewModel : ObservableObject
         Changed();
     }
 
+    /// <summary>Raised to reopen the app (e.g. after the interface language changed).</summary>
+    public event Action? RestartRequested;
+
+    public void RequestRestart()
+    {
+        if (_sandbox) return;
+        SaveSettings();
+        RestartRequested?.Invoke();
+    }
+
     [RelayCommand]
     private void RestartAsAdmin()
     {
@@ -482,7 +493,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            ErrorText = "已取消。沒有系統管理員權限時，溫度和風扇會顯示「--」。";
+            ErrorText = L.T("Main.AdminCancelled");
         }
     }
 
@@ -494,10 +505,11 @@ public partial class MainViewModel : ObservableObject
 
     public double MinAnimationFps => SceneCatalog.MinAnimationFps;
     public double MaxAnimationFps => SceneCatalog.MaxAnimationFps;
-    public string PlayPauseLabel => AnimationPlaying ? "暫停（停在目前畫面）" : "繼續播放";
+    public string PlayPauseLabel => AnimationPlaying ? L.T("Main.Pause") : L.T("Main.Resume");
     public string AnimationSpeedText => AnimationFps <= 0
-        ? "每秒 0 張 · 停在目前的畫面"
-        : $"每秒 {AnimationFps:0.0} 張 · {(AnimationFps <= SceneCatalog.StableAnimationFps ? "穩定" : "可能偶爾卡住")}";
+        ? L.T("Main.SpeedHold")
+        : L.F("Main.SpeedValue", AnimationFps,
+              AnimationFps <= SceneCatalog.StableAnimationFps ? L.T("Main.SpeedStable") : L.T("Main.SpeedMayStall"));
 
     partial void OnAnimationPlayingChanged(bool value) => OnPropertyChanged(nameof(PlayPauseLabel));
 
@@ -552,7 +564,7 @@ public partial class MainViewModel : ObservableObject
 
     // ---- connection -------------------------------------------------------------
 
-    [ObservableProperty] private string _connectionText = "正在尋找燈條…";
+    [ObservableProperty] private string _connectionText = L.T("Conn.Searching");
     [ObservableProperty] private IBrush _connectionBrush = Amber;
     [ObservableProperty] private IBrush _connectionBackground = AmberBg;
     [ObservableProperty] private bool _showNotFoundBanner;
@@ -583,14 +595,14 @@ public partial class MainViewModel : ObservableObject
     {
         if (_deviceAvailable || _presentConnected)
         {
-            ConnectionText = "燈條已連接";
+            ConnectionText = L.T("Conn.Connected");
             ConnectionBrush = Green;
             ConnectionBackground = GreenBg;
             ShowNotFoundBanner = false;
             return;
         }
         bool searching = _unavailableSince is { } since && DateTime.UtcNow - since < TimeSpan.FromSeconds(4);
-        ConnectionText = searching ? "正在尋找燈條…" : "找不到燈條";
+        ConnectionText = searching ? L.T("Conn.Searching") : L.T("Conn.NotFound");
         ConnectionBrush = Amber;
         ConnectionBackground = AmberBg;
         ShowNotFoundBanner = !searching;
@@ -615,10 +627,10 @@ public partial class MainViewModel : ObservableObject
         ErrorText = raw switch
         {
             null => null,
-            "UnsupportedGlyph" => "有些字元燈條無法顯示。",
-            "ContentTooWide" => "內容太長，燈條放不下。",
-            "ContentTooTall" => "字型太高，燈條放不下。",
-            _ => "畫面暫時無法顯示（詳細原因在下方「除錯資訊」）。",
+            "UnsupportedGlyph" => L.T("Render.UnsupportedGlyph"),
+            "ContentTooWide" => L.T("Render.TooWide"),
+            "ContentTooTall" => L.T("Render.TooTall"),
+            _ => L.T("Render.Failed"),
         };
     }
 
@@ -659,7 +671,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             LastError = ex.ToString();
-            ErrorText = "畫面暫時無法顯示（詳細原因在下方「除錯資訊」）。";
+            ErrorText = L.T("Render.Failed");
         }
     }
 
@@ -670,7 +682,7 @@ public partial class MainViewModel : ObservableObject
         {
             StopAnimation();
             _runner.SetProfile(ScenePresets.Blank());
-            ErrorText = "找不到這個動畫檔案。";
+            ErrorText = L.T("Main.AnimationMissing");
             return;
         }
         PauseRunnerForAnimation();
@@ -824,7 +836,7 @@ public partial class MainViewModel : ObservableObject
     public StudioViewModel CreateStudio(bool fresh)
     {
         ProfileConfigV2? initial = null;
-        string name = "我的設計";
+        string name = L.T("Library.DefaultName");
         string? path = null;
         if (!fresh)
         {
@@ -858,7 +870,7 @@ public partial class MainViewModel : ObservableObject
             SelectedCard = null;
             RebuildCards();
             if (Cards.FirstOrDefault(c => c.Path == entry.Path) is { } card) SelectCard(card);
-            Notice = $"已儲存到「我的畫面」：{entry.Title}";
+            Notice = L.F("Main.SavedToLibrary", entry.Title);
             return entry.Path;
         }
         catch (Exception ex)
@@ -874,7 +886,7 @@ public partial class MainViewModel : ObservableObject
         foreach (var c in Cards) c.IsSelected = false;
         SelectedCard = null;
         SelectedKind = null;
-        PreviewTitle = SessionState.CustomDesignLabel;
+        PreviewTitle = L.T("Scene.CustomDesign");
         ApplySelection();
     }
 

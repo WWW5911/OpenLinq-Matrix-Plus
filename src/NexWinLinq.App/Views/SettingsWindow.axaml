@@ -1,11 +1,12 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:NexWinLinq.App.Localization"
         xmlns:vm="using:NexWinLinq.App.ViewModels"
         x:Class="NexWinLinq.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Width="560" Height="680" MinWidth="460" MinHeight="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Title="設定"
+        Title="{i18n:T Common.Settings}"
         Background="{DynamicResource WindowBackgroundBrush}">
 
   <Window.Styles>
@@ -34,58 +35,74 @@
 
   <ScrollViewer>
     <StackPanel Margin="22" Spacing="14">
-      <TextBlock Text="設定" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-      <TextBlock Text="改了就立刻生效。" Classes="muted" />
+      <TextBlock Text="{i18n:T Common.Settings}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+      <TextBlock Text="{i18n:T Settings.Instant}" Classes="muted" />
 
       <Border Classes="card">
-        <StackPanel Spacing="14">
-          <TextBlock Text="一般" Classes="section" />
-          <StackPanel Spacing="2">
-            <ToggleSwitch IsChecked="{Binding StartWithWindows}" Content="開機時自動在背景執行" OnContent="開" OffContent="關" />
-            <TextBlock Text="重開機後，燈條會自動恢復上次的畫面，不用打開視窗。" Classes="muted" />
-          </StackPanel>
-          <StackPanel Spacing="6">
-            <TextBlock Text="關閉視窗時" Classes="label" />
-            <RadioButton GroupName="close" Content="每次問我" IsChecked="{Binding CloseAsk}" />
-            <RadioButton GroupName="close" Content="縮到右下角，燈條繼續顯示（建議）" IsChecked="{Binding CloseBackground}" />
-            <RadioButton GroupName="close" Content="完全關閉程式" IsChecked="{Binding CloseExit}" />
+        <StackPanel Spacing="6">
+          <TextBlock Text="{i18n:T Settings.Language}" Classes="section" />
+          <!-- Each language is named in its own script, so it can be found from any language. -->
+          <RadioButton GroupName="language" Content="{i18n:T Settings.LanguageAuto}" IsChecked="{Binding LanguageAuto}" />
+          <RadioButton GroupName="language" Content="繁體中文" IsChecked="{Binding LanguageTraditional}" />
+          <RadioButton GroupName="language" Content="简体中文" IsChecked="{Binding LanguageSimplified}" />
+          <RadioButton GroupName="language" Content="English" IsChecked="{Binding LanguageEnglish}" />
+          <StackPanel Spacing="8" Margin="0,6,0,0" IsVisible="{Binding LanguageNeedsRestart}">
+            <TextBlock Text="{i18n:T Settings.LanguageRestart}" Classes="muted" />
+            <Button Classes="sakura" Content="{i18n:T Settings.RestartNow}" Command="{Binding RestartForLanguageCommand}"
+                    IsVisible="{Binding CanRestartForLanguage}" HorizontalAlignment="Left" />
           </StackPanel>
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="14">
-          <TextBlock Text="燈條" Classes="section" />
+          <TextBlock Text="{i18n:T Settings.General}" Classes="section" />
+          <StackPanel Spacing="2">
+            <ToggleSwitch IsChecked="{Binding StartWithWindows}" Content="{i18n:T Settings.StartWithWindows}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
+            <TextBlock Text="{i18n:T Settings.StartWithWindowsNote}" Classes="muted" />
+          </StackPanel>
           <StackPanel Spacing="6">
-            <TextBlock Text="星期的寫法（日期畫面）" Classes="label" />
-            <RadioButton GroupName="weekday" Content="英文：MON TUE WED" IsChecked="{Binding WeekdayEnglish}" />
-            <RadioButton GroupName="weekday" Content="德文：MO. DI. MI.（舊版的寫法）" IsChecked="{Binding WeekdayGerman}" />
+            <TextBlock Text="{i18n:T Settings.OnClose}" Classes="label" />
+            <RadioButton GroupName="close" Content="{i18n:T Settings.CloseAsk}" IsChecked="{Binding CloseAsk}" />
+            <RadioButton GroupName="close" Content="{i18n:T Settings.CloseBackground}" IsChecked="{Binding CloseBackground}" />
+            <RadioButton GroupName="close" Content="{i18n:T Settings.CloseExit}" IsChecked="{Binding CloseExit}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="14">
+          <TextBlock Text="{i18n:T Settings.Strip}" Classes="section" />
+          <StackPanel Spacing="6">
+            <TextBlock Text="{i18n:T Settings.Weekday}" Classes="label" />
+            <RadioButton GroupName="weekday" Content="{i18n:T Settings.WeekdayEnglish}" IsChecked="{Binding WeekdayEnglish}" />
+            <RadioButton GroupName="weekday" Content="{i18n:T Settings.WeekdayGerman}" IsChecked="{Binding WeekdayGerman}" />
           </StackPanel>
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="10">
-          <TextBlock Text="系統監控" Classes="section" />
+          <TextBlock Text="{i18n:T Settings.Monitoring}" Classes="section" />
           <TextBlock Text="{Binding AdminStatus}" Classes="muted" />
-          <Button Classes="ghost" Content="用系統管理員身分重新開啟" Command="{Binding RestartAsAdminCommand}"
+          <Button Classes="ghost" Content="{i18n:T Common.RestartAsAdmin}" Command="{Binding RestartAsAdminCommand}"
                   IsVisible="{Binding CanElevate}" HorizontalAlignment="Left" />
         </StackPanel>
       </Border>
 
       <Border Classes="card" IsVisible="{Binding CanOpenLibrary}">
         <StackPanel Spacing="10">
-          <TextBlock Text="我的畫面" Classes="section" />
-          <TextBlock Text="你匯入的畫面、動畫和自己做的設計都放在這個資料夾，主畫面會自動顯示它們。" Classes="muted" />
-          <Button Classes="ghost" Content="打開資料夾" Command="{Binding OpenLibraryFolderCommand}" HorizontalAlignment="Left" />
+          <TextBlock Text="{i18n:T Common.MyScenes}" Classes="section" />
+          <TextBlock Text="{i18n:T Settings.MyScenesNote}" Classes="muted" />
+          <Button Classes="ghost" Content="{i18n:T Settings.OpenFolder}" Command="{Binding OpenLibraryFolderCommand}" HorizontalAlignment="Left" />
         </StackPanel>
       </Border>
 
       <Border Classes="card">
         <StackPanel Spacing="6">
-          <TextBlock Text="關於" Classes="section" />
+          <TextBlock Text="{i18n:T Settings.About}" Classes="section" />
           <TextBlock Text="{Binding Version}" Classes="label" />
-          <TextBlock Text="Phanteks Matrix900 燈條的 Windows 控制程式。除錯資訊在主畫面最下方。" Classes="muted" />
+          <TextBlock Text="{i18n:T Settings.AboutText}" Classes="muted" />
         </StackPanel>
       </Border>
     </StackPanel>

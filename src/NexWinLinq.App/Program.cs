@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using NexWinLinq.App.Localization;
 using NexWinLinq.App.ViewModels;
 using NexWinLinq.App.Views;
 using NexWinLinq.Background;
@@ -26,7 +27,7 @@ internal static class Program
     public static int Main(string[] args)
     {
         if (args.Contains(BackgroundHost.Argument)) return RunBackground();
-        if (args.Contains("--selftest")) return SelfTest();
+        if (args.Contains("--selftest")) { LanguageSetup.Choose(args, fromSettings: false); return SelfTest(); }
         if (args.Contains("--export-icon")) return ExportIcon(args);
         if (args.Contains("--screenshot")) return Screenshot(args);
         if (args.Contains("--readme-images")) return ReadmeImages.Run(args);
@@ -44,11 +45,13 @@ internal static class Program
         int i = Array.IndexOf(args, "--screenshot");
         string folder = i + 1 < args.Length ? args[i + 1] : "screenshots";
         System.IO.Directory.CreateDirectory(folder);
+        LanguageSetup.Choose(args, fromSettings: false);
 
         AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .WithInterFont()
+            .WithLanguageFonts()
             .SetupWithoutStarting();
 
         var vm = new MainViewModel(NullSystemMetricsProvider.Instance, sandbox: true);
@@ -162,6 +165,7 @@ internal static class Program
         // from that session instead of starting from the default scene.
         bool tookOver = InstanceCoordinator.TakeOverFromRunner(TimeSpan.FromSeconds(8));
         App.RestoreSessionOnStart = tookOver || args.Contains(BackgroundHost.RestoreArgument);
+        LanguageSetup.Choose(args, fromSettings: true);
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
@@ -171,6 +175,7 @@ internal static class Program
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
+            .WithLanguageFonts()
             .LogToTrace();
 
     /// <summary>Write the blossom .ico used as the executable icon: <c>--export-icon &lt;path&gt;</c>.</summary>
@@ -198,6 +203,7 @@ internal static class Program
             AppBuilder.Configure<App>()
                 .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
                 .WithInterFont()
+                .WithLanguageFonts()
                 .SetupWithoutStarting();
 
             MainViewModel? vm = null;

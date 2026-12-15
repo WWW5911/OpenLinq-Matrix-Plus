@@ -1,12 +1,13 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:i18n="using:NexWinLinq.App.Localization"
         xmlns:vm="using:NexWinLinq.App.ViewModels"
         xmlns:conv="using:NexWinLinq.App.Converters"
         xmlns:ctl="using:NexWinLinq.App.Controls"
         x:Class="NexWinLinq.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Width="1180" Height="880" MinWidth="940" MinHeight="660"
-        Title="OpenLinq Matrix Plus · 機殼燈條控制"
+        Title="{i18n:T Main.WindowTitle}"
         Background="{DynamicResource WindowBackgroundBrush}">
 
   <Window.Resources>
@@ -122,7 +123,7 @@
           <ctl:BlossomIcon Width="40" Height="40" />
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="OpenLinq Matrix Plus" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <TextBlock Text="機殼燈條控制" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Text="{i18n:T Main.Subtitle}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
           </StackPanel>
         </StackPanel>
 
@@ -137,7 +138,7 @@
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <Path Data="M12,7 A5,5 0 1 1 11.99,7 M12,1 L12,4 M12,20 L12,23 M1,12 L4,12 M20,12 L23,12 M4.2,4.2 L6.3,6.3 M17.7,17.7 L19.8,19.8 M4.2,19.8 L6.3,17.7 M17.7,6.3 L19.8,4.2"
                 Stroke="#F7D77A" StrokeThickness="2" StrokeLineCap="Round" Width="20" Height="20" Stretch="Uniform" />
-          <TextBlock Text="亮度" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{i18n:T Main.Brightness}" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
           <Slider Minimum="10" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
                   Value="{Binding Brightness}" Width="170" VerticalAlignment="Center" />
           <TextBlock Text="{Binding Brightness, StringFormat='{}{0:0}%'}" Width="42" FontSize="14"
@@ -145,12 +146,12 @@
         </StackPanel>
 
         <Button Grid.Column="4" Classes="ghost" Command="{Binding OpenSettingsCommand}" Margin="12,0,0,0"
-                VerticalAlignment="Center" AutomationProperties.Name="設定">
+                VerticalAlignment="Center" AutomationProperties.Name="{i18n:T Common.Settings}">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <Path Data="M12,8 A4,4 0 1 1 11.99,8 M12,1 L12,4 M12,20 L12,23 M1,12 L4,12 M20,12 L23,12 M4.2,4.2 L6.3,6.3 M17.7,17.7 L19.8,19.8 M4.2,19.8 L6.3,17.7 M17.7,6.3 L19.8,4.2"
                   Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="2" StrokeLineCap="Round"
                   Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" />
-            <TextBlock Text="設定" VerticalAlignment="Center" />
+            <TextBlock Text="{i18n:T Common.Settings}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
       </Grid>
@@ -162,12 +163,12 @@
           <Path Data="M12,2 L23,21 L1,21 Z M12,9 L12,14 M12,17.5 L12,18" Stroke="#F7D77A" StrokeThickness="2"
                 StrokeLineCap="Round" StrokeJoin="Round" Width="26" Height="26" Stretch="Uniform" VerticalAlignment="Top" Margin="0,2,14,0" />
           <StackPanel Grid.Column="1" Spacing="4">
-            <TextBlock Text="找不到 Matrix900 燈條" FontSize="16" FontWeight="Bold" Foreground="#FBE7B5" />
-            <TextBlock Text="1. 確認燈條的 USB 線已經接到主機板。" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
-            <TextBlock Text="2. 關閉官方的 Phanteks NexLinq 程式 —— 兩個程式不能同時控制燈條。" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
-            <TextBlock Text="3. 接好後不用重開本程式，會自動連上。" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
+            <TextBlock Text="{i18n:T Main.NotFoundTitle}" FontSize="16" FontWeight="Bold" Foreground="#FBE7B5" />
+            <TextBlock Text="{i18n:T Main.NotFoundStep1}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
+            <TextBlock Text="{i18n:T Main.NotFoundStep2}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
+            <TextBlock Text="{i18n:T Main.NotFoundStep3}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
           </StackPanel>
-          <Button Grid.Column="2" Classes="yellow" Content="立即重新搜尋" Command="{Binding RetrySearchCommand}" VerticalAlignment="Top" />
+          <Button Grid.Column="2" Classes="yellow" Content="{i18n:T Main.RetrySearch}" Command="{Binding RetrySearchCommand}" VerticalAlignment="Top" />
         </Grid>
       </Border>
 
@@ -175,8 +176,8 @@
       <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,14">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="燈條現在顯示" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource SakuraAccentBrush}" />
-            <TextBlock Grid.Column="1" Text="{Binding PreviewTitle, StringFormat='{}{0} · 你看到的就是機殼上的樣子'}"
+            <TextBlock Text="{i18n:T Main.NowShowing}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource SakuraAccentBrush}" />
+            <TextBlock Grid.Column="1" Text="{Binding PreviewTitle, StringFormat={i18n:T Main.PreviewCaption}}"
                        FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
@@ -185,21 +186,21 @@
                 <Image Source="{Binding PreviewLeft}" Width="540" Height="90" Stretch="Fill"
                        Opacity="{Binding PreviewOpacity}" RenderOptions.BitmapInterpolationMode="None" />
               </Border>
-              <TextBlock Text="60 格的燈條" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+              <TextBlock Text="{i18n:T Common.Strip60}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
             </StackPanel>
             <StackPanel Spacing="6">
               <Border Background="Black" CornerRadius="6" ClipToBounds="True">
                 <Image Source="{Binding PreviewRight}" Width="270" Height="90" Stretch="Fill"
                        Opacity="{Binding PreviewOpacity}" RenderOptions.BitmapInterpolationMode="None" />
               </Border>
-              <TextBlock Text="30 格的燈條" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+              <TextBlock Text="{i18n:T Common.Strip30}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
             </StackPanel>
           </StackPanel>
         </StackPanel>
       </Border>
 
       <!-- debug panel, kept on purpose -->
-      <Expander DockPanel.Dock="Bottom" Header="除錯資訊" Margin="0,12,0,0" HorizontalAlignment="Stretch"
+      <Expander DockPanel.Dock="Bottom" Header="{i18n:T Main.Debug}" Margin="0,12,0,0" HorizontalAlignment="Stretch"
                 Background="{DynamicResource SakuraCardBrush}">
         <StackPanel Spacing="6" Margin="4">
           <TextBlock Text="{Binding RenderInfo}" FontFamily="Consolas,monospace" FontSize="12" Foreground="{DynamicResource SakuraAccentBrush}" TextWrapping="Wrap" />
@@ -211,15 +212,15 @@
       </Expander>
 
       <TextBlock DockPanel.Dock="Bottom" Margin="0,12,0,0" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
-                 Text="關閉視窗時，可以選擇讓燈條在背景繼續顯示：程式會縮到右下角的櫻花圖示，幾乎不佔資源。" />
+                 Text="{i18n:T Main.CloseTip}" />
 
       <!-- body: pick a look (left), adjust it (right) -->
       <Grid ColumnDefinitions="*,390">
 
         <ScrollViewer Margin="0,0,18,0">
           <StackPanel>
-            <TextBlock Text="選一個畫面" Classes="h2" />
-            <TextBlock Text="點一下就會顯示在燈條上。" Classes="muted" Margin="0,4,0,14" />
+            <TextBlock Text="{i18n:T Main.PickScene}" Classes="h2" />
+            <TextBlock Text="{i18n:T Main.PickSceneHint}" Classes="muted" Margin="0,4,0,14" />
             <ItemsControl ItemsSource="{Binding Cards}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -250,8 +251,8 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Button Classes="ghost" Command="{Binding ImportCommand}" Margin="0,2,0,0" HorizontalAlignment="Left"
-                    Content="匯入別人分享的畫面或動畫…" />
-            <TextBlock Text="匯入的東西會放進「我的畫面」，跟上面的卡片一起出現。" Classes="muted" Margin="0,6,0,0" />
+                    Content="{i18n:T Main.Import}" />
+            <TextBlock Text="{i18n:T Main.ImportHint}" Classes="muted" Margin="0,6,0,0" />
           </StackPanel>
         </ScrollViewer>
 
@@ -259,8 +260,8 @@
           <Border Classes="card">
             <StackPanel Spacing="18">
               <StackPanel Spacing="4">
-                <TextBlock Text="{Binding PreviewTitle, StringFormat='調整「{0}」'}" Classes="h2" />
-                <TextBlock Text="改了就立刻生效，不用按「套用」。" Classes="muted" />
+                <TextBlock Text="{Binding PreviewTitle, StringFormat={i18n:T Main.AdjustTitle}}" Classes="h2" />
+                <TextBlock Text="{i18n:T Main.AdjustHint}" Classes="muted" />
               </StackPanel>
 
               <Border Classes="warn" IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -273,29 +274,29 @@
 
               <!-- one of my saved designs -->
               <StackPanel IsVisible="{Binding IsLibraryDesign}" Spacing="10">
-                <TextBlock Text="這是你自己的設計。要改裡面的內容，請用設計工作室。" Classes="muted" />
-                <Button Classes="sakura" Content="編輯這個設計" Command="{Binding OpenDesignerCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="{i18n:T Main.DesignNote}" Classes="muted" />
+                <Button Classes="sakura" Content="{i18n:T Main.EditDesign}" Command="{Binding OpenDesignerCommand}" HorizontalAlignment="Left" />
               </StackPanel>
 
               <!-- a design applied from the designer -->
               <StackPanel IsVisible="{Binding IsCustomDesign}" Spacing="10">
-                <TextBlock Text="這是你在設計工作室做的畫面。要修改的話，請回到設計工作室。" Classes="muted" />
-                <Button Classes="sakura" Content="回到設計工作室" Command="{Binding OpenDesignerCommand}" HorizontalAlignment="Left" />
+                <TextBlock Text="{i18n:T Main.CustomNote}" Classes="muted" />
+                <Button Classes="sakura" Content="{i18n:T Main.BackToStudio}" Command="{Binding OpenDesignerCommand}" HorizontalAlignment="Left" />
               </StackPanel>
 
               <!-- clock -->
               <StackPanel IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Clock}" Spacing="10">
-                <TextBlock Text="時間格式" Classes="label" />
+                <TextBlock Text="{i18n:T Common.TimeFormat}" Classes="label" />
                 <StackPanel Orientation="Horizontal" Spacing="18">
-                  <RadioButton GroupName="hour" Content="24 小時（14:07）" IsChecked="{Binding Hour24}" />
-                  <RadioButton GroupName="hour" Content="12 小時（2:07）" IsChecked="{Binding Hour12}" />
+                  <RadioButton GroupName="hour" Content="{i18n:T Main.Hour24}" IsChecked="{Binding Hour24}" />
+                  <RadioButton GroupName="hour" Content="{i18n:T Main.Hour12}" IsChecked="{Binding Hour12}" />
                 </StackPanel>
-                <ToggleSwitch IsChecked="{Binding ShowSeconds}" Content="顯示秒數" OnContent="開" OffContent="關" />
+                <ToggleSwitch IsChecked="{Binding ShowSeconds}" Content="{i18n:T Common.ShowSeconds}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
               </StackPanel>
 
               <!-- date -->
               <StackPanel IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Date}" Spacing="6">
-                <TextBlock Text="日期格式" Classes="label" />
+                <TextBlock Text="{i18n:T Common.DateFormat}" Classes="label" />
                 <ItemsControl ItemsSource="{Binding DateOptions}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:DateOptionViewModel">
@@ -312,41 +313,41 @@
 
               <!-- text -->
               <StackPanel IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Text}" Spacing="10">
-                <TextBlock Text="要顯示的文字" Classes="label" />
-                <TextBox Text="{Binding TextContent}" Watermark="例如 HELLO" FontSize="15" />
+                <TextBlock Text="{i18n:T Main.TextToShow}" Classes="label" />
+                <TextBox Text="{Binding TextContent}" Watermark="{i18n:T Common.TextExample}" FontSize="15" />
                 <Border Classes="warn" IsVisible="{Binding TextUnsupportedHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                   <TextBlock Text="{Binding TextUnsupportedHint}" />
                 </Border>
-                <TextBlock IsVisible="{Binding TextLowercaseHint}" Text="小寫已自動改成大寫（燈條沒有小寫字型）。" Classes="muted" />
+                <TextBlock IsVisible="{Binding TextLowercaseHint}" Text="{i18n:T Common.LowercaseHint}" Classes="muted" />
                 <Border Classes="warn" IsVisible="{Binding TextTooLong}">
                   <StackPanel Orientation="Horizontal" Spacing="12">
-                    <TextBlock Text="文字太長，燈條放不下。" VerticalAlignment="Center" />
-                    <Button Classes="yellow" Content="改成跑馬燈" Command="{Binding UseMarqueeCommand}" />
+                    <TextBlock Text="{i18n:T Main.TextTooLong}" VerticalAlignment="Center" />
+                    <Button Classes="yellow" Content="{i18n:T Main.UseMarquee}" Command="{Binding UseMarqueeCommand}" />
                   </StackPanel>
                 </Border>
-                <ToggleSwitch IsChecked="{Binding Marquee}" Content="跑馬燈（文字會左右捲動）" OnContent="開" OffContent="關" />
+                <ToggleSwitch IsChecked="{Binding Marquee}" Content="{i18n:T Main.Marquee}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
                 <StackPanel IsVisible="{Binding !Marquee}" Spacing="6">
-                  <TextBlock Text="位置" Classes="label" />
+                  <TextBlock Text="{i18n:T Common.Position}" Classes="label" />
                   <StackPanel Orientation="Horizontal" Spacing="18">
-                    <RadioButton GroupName="align" Content="靠左" IsChecked="{Binding AlignLeft}" />
-                    <RadioButton GroupName="align" Content="置中" IsChecked="{Binding AlignCenter}" />
-                    <RadioButton GroupName="align" Content="靠右" IsChecked="{Binding AlignRight}" />
+                    <RadioButton GroupName="align" Content="{i18n:T Common.AlignLeft}" IsChecked="{Binding AlignLeft}" />
+                    <RadioButton GroupName="align" Content="{i18n:T Common.AlignCenter}" IsChecked="{Binding AlignCenter}" />
+                    <RadioButton GroupName="align" Content="{i18n:T Common.AlignRight}" IsChecked="{Binding AlignRight}" />
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
 
               <!-- system monitor -->
               <StackPanel IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Metrics}" Spacing="4">
-                <TextBlock Text="要顯示哪些資訊（最多 2 項）" Classes="label" Margin="0,0,0,4" />
-                <CheckBox Content="CPU 使用率" IsChecked="{Binding MetricCpuLoad}" />
-                <CheckBox Content="CPU 溫度" IsChecked="{Binding MetricCpuTemp}" />
-                <CheckBox Content="GPU 溫度" IsChecked="{Binding MetricGpuTemp}" />
-                <CheckBox Content="記憶體使用率" IsChecked="{Binding MetricMemory}" />
-                <TextBlock IsVisible="{Binding TooManyMetrics}" Text="燈條空間有限，只會顯示前 2 項。" Foreground="#FBE7B5" FontSize="13" />
+                <TextBlock Text="{i18n:T Main.MetricsPick}" Classes="label" Margin="0,0,0,4" />
+                <CheckBox Content="{i18n:T Metric.CpuLoad}" IsChecked="{Binding MetricCpuLoad}" />
+                <CheckBox Content="{i18n:T Metric.CpuTemp}" IsChecked="{Binding MetricCpuTemp}" />
+                <CheckBox Content="{i18n:T Metric.GpuTemp}" IsChecked="{Binding MetricGpuTemp}" />
+                <CheckBox Content="{i18n:T Metric.Memory}" IsChecked="{Binding MetricMemory}" />
+                <TextBlock IsVisible="{Binding TooManyMetrics}" Text="{i18n:T Main.TooManyMetrics}" Foreground="#FBE7B5" FontSize="13" />
                 <Border Classes="note" IsVisible="{Binding ShowAdminHint}" Margin="0,8,0,0">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="讀取溫度和風扇需要「系統管理員」權限，沒有的話會顯示「--」。" Classes="muted" />
-                    <Button Classes="ghost" Content="用系統管理員身分重新開啟" Command="{Binding RestartAsAdminCommand}" />
+                    <TextBlock Text="{i18n:T Main.AdminNeeded}" Classes="muted" />
+                    <Button Classes="ghost" Content="{i18n:T Common.RestartAsAdmin}" Command="{Binding RestartAsAdminCommand}" />
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -356,23 +357,23 @@
                 <Button Classes="sakura" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         Content="{Binding PlayPauseLabel}" Command="{Binding TogglePlayCommand}" />
                 <StackPanel Spacing="4">
-                  <TextBlock Text="播放速度" Classes="label" />
+                  <TextBlock Text="{i18n:T Main.Speed}" Classes="label" />
                   <Slider Minimum="{Binding MinAnimationFps}" Maximum="{Binding MaxAnimationFps}" TickFrequency="0.1" IsSnapToTickEnabled="True"
                           Value="{Binding AnimationFps}" />
                   <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="0（停住）" Classes="muted" />
-                    <TextBlock Grid.Column="1" Text="4.5（最快）" Classes="muted" />
+                    <TextBlock Text="{i18n:T Main.SpeedMin}" Classes="muted" />
+                    <TextBlock Grid.Column="1" Text="{i18n:T Main.SpeedMax}" Classes="muted" />
                   </Grid>
                   <TextBlock Text="{Binding AnimationSpeedText}" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </StackPanel>
-                <Expander Header="進階" HorizontalAlignment="Stretch">
-                  <ToggleSwitch IsChecked="{Binding AnimationMirror}" Content="左右翻轉（畫面方向相反時使用）" OnContent="開" OffContent="關" />
+                <Expander Header="{i18n:T Main.Advanced}" HorizontalAlignment="Stretch">
+                  <ToggleSwitch IsChecked="{Binding AnimationMirror}" Content="{i18n:T Main.Mirror}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
                 </Expander>
               </StackPanel>
 
               <!-- colour (clock, date, text, solid, monitor) -->
               <StackPanel IsVisible="{Binding ShowColorSection}" Spacing="10">
-                <TextBlock Text="顏色" Classes="label" />
+                <TextBlock Text="{i18n:T Common.Color}" Classes="label" />
                 <ItemsControl ItemsSource="{Binding Swatches}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -388,40 +389,40 @@
                 </ItemsControl>
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <ColorPicker Color="{Binding ActiveColorValue}" IsAlphaVisible="False" />
-                  <TextBlock Text="其他顏色" VerticalAlignment="Center" Classes="muted" />
+                  <TextBlock Text="{i18n:T Common.OtherColor}" VerticalAlignment="Center" Classes="muted" />
                 </StackPanel>
               </StackPanel>
 
               <!-- rainbow (clock, date, text) -->
               <StackPanel IsVisible="{Binding ShowRainbow}" Spacing="2">
-                <ToggleSwitch IsChecked="{Binding ActiveRainbow}" Content="彩虹顏色" OnContent="開" OffContent="關" />
-                <TextBlock Text="會持續更新燈條，較耗損硬體，建議偶爾使用。" Classes="muted" />
+                <ToggleSwitch IsChecked="{Binding ActiveRainbow}" Content="{i18n:T Main.Rainbow}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
+                <TextBlock Text="{i18n:T Main.RainbowNote}" Classes="muted" />
               </StackPanel>
 
               <!-- solid / blank -->
               <TextBlock IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Solid}"
-                         Text="整條燈都會是這個顏色。" Classes="muted" />
+                         Text="{i18n:T Main.SolidNote}" Classes="muted" />
               <TextBlock IsVisible="{Binding SelectedKind, Converter={StaticResource Is}, ConverterParameter=Blank}"
-                         Text="燈條目前是全黑的。選其他畫面就會再亮起來。" Classes="muted" />
+                         Text="{i18n:T Main.BlankNote}" Classes="muted" />
 
               <!-- 我的畫面: rename, share, delete (asks once more) -->
               <StackPanel IsVisible="{Binding IsLibraryItemSelected}" Spacing="10">
                 <Border Height="1" Background="{DynamicResource SakuraCardBorderBrush}" />
-                <TextBlock Text="我的畫面" Classes="label" />
+                <TextBlock Text="{i18n:T Common.MyScenes}" Classes="label" />
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Text="{Binding RenameText}" Watermark="名稱" />
-                  <Button Grid.Column="1" Classes="ghost" Content="重新命名" Command="{Binding RenameCommand}" Margin="8,0,0,0" />
+                  <TextBox Text="{Binding RenameText}" Watermark="{i18n:T Main.Name}" />
+                  <Button Grid.Column="1" Classes="ghost" Content="{i18n:T Main.Rename}" Command="{Binding RenameCommand}" Margin="8,0,0,0" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !ConfirmingDelete}">
-                  <Button Classes="ghost" Content="分享給朋友…" Command="{Binding ShareCommand}" />
-                  <Button Classes="ghost" Content="刪除" Command="{Binding DeleteCommand}" />
+                  <Button Classes="ghost" Content="{i18n:T Main.Share}" Command="{Binding ShareCommand}" />
+                  <Button Classes="ghost" Content="{i18n:T Main.Delete}" Command="{Binding DeleteCommand}" />
                 </StackPanel>
                 <Border Classes="warn" IsVisible="{Binding ConfirmingDelete}">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="確定要刪除嗎？刪除後就找不回來了。" />
+                    <TextBlock Text="{i18n:T Main.ConfirmDeleteQuestion}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Button Classes="yellow" Content="確定刪除" Command="{Binding ConfirmDeleteCommand}" />
-                      <Button Classes="ghost" Content="不要刪" Command="{Binding CancelDeleteCommand}" />
+                      <Button Classes="yellow" Content="{i18n:T Main.ConfirmDelete}" Command="{Binding ConfirmDeleteCommand}" />
+                      <Button Classes="ghost" Content="{i18n:T Main.KeepIt}" Command="{Binding CancelDeleteCommand}" />
                     </StackPanel>
                   </StackPanel>
                 </Border>

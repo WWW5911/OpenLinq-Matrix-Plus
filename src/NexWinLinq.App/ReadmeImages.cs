@@ -4,6 +4,7 @@ using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using NexWinLinq.App.Localization;
 using NexWinLinq.App.ViewModels;
 using NexWinLinq.App.Views;
 using NexWinLinq.Core.Metrics;
@@ -11,6 +12,7 @@ using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering.Animation;
 using NexWinLinq.Core.Rendering.Scene;
 using NexWinLinq.Core.Rendering.Widgets;
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Runtime;
 
 namespace NexWinLinq.App;
@@ -22,7 +24,7 @@ namespace NexWinLinq.App;
 /// <list type="bullet">
 /// <item>the strip drawn as round LEDs (two segments with the gap) for a few scenes,</item>
 /// <item>every frame of the bundled sakura animation (turned into a GIF with ffmpeg),</item>
-/// <item>the real windows rendered off-screen, shown as connected.</item>
+/// <item>the real windows rendered off-screen, shown as connected, into <c>&lt;folder&gt;/&lt;language&gt;/</c>.</item>
 /// </list>
 /// </summary>
 internal static class ReadmeImages
@@ -41,16 +43,21 @@ internal static class ReadmeImages
         int i = Array.IndexOf(args, "--readme-images");
         string folder = i + 1 < args.Length ? args[i + 1] : "readme-images";
         Directory.CreateDirectory(folder);
+        LanguageSetup.Choose(args, fromSettings: false);
 
         AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .WithInterFont()
+            .WithLanguageFonts()
             .SetupWithoutStarting();
 
         WriteStrips(folder);
         WriteAnimationFrames(Path.Combine(folder, "sakura-frames"));
-        WriteWindows(folder);
+        // Window shots carry text: one folder per language (--lang). The strips and GIF have none.
+        string windows = Path.Combine(folder, L.Current);
+        Directory.CreateDirectory(windows);
+        WriteWindows(windows);
         return 0;
     }
 
@@ -164,7 +171,17 @@ internal static class ReadmeImages
             Capture(studio, "screen-studio");
             studio.Close();
 
-            var settings = new SettingsWindow(new SettingsViewModel(vm.Settings, _ => { }, () => { }, vm.IsElevatedProcess));
+            // Show the language on screen as the chosen one (not "same as Windows", which may differ here).
+            var shown = vm.Settings with
+            {
+                Language = L.Current switch
+                {
+                    L.SimplifiedChinese => AppLanguage.SimplifiedChinese,
+                    L.English => AppLanguage.English,
+                    _ => AppLanguage.TraditionalChinese,
+                },
+            };
+            var settings = new SettingsWindow(new SettingsViewModel(shown, _ => { }, () => { }, vm.IsElevatedProcess));
             settings.Show();
             Capture(settings, "screen-settings");
             settings.Close();

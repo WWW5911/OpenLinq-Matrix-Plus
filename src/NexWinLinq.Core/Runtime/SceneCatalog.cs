@@ -1,3 +1,4 @@
+using NexWinLinq.Core.Localization;
 using NexWinLinq.Core.Metrics;
 using NexWinLinq.Core.Protocol;
 using NexWinLinq.Core.Rendering;
@@ -85,16 +86,16 @@ public static class SceneCatalog
         animationsFolder ??= BundledAnimationsFolder;
         var entries = new List<SceneEntry>
         {
-            new(SceneKind.Clock, "時鐘", "顯示目前時間"),
-            new(SceneKind.Date, "日期", "顯示今天日期"),
-            new(SceneKind.Text, "文字", "輸入一段英文字"),
-            new(SceneKind.Solid, "純色", "整條燈一個顏色"),
-            new(SceneKind.Metrics, "系統監控", "CPU、GPU、記憶體"),
+            new(SceneKind.Clock, L.T("Scene.Clock"), L.T("Scene.ClockSub")),
+            new(SceneKind.Date, L.T("Scene.Date"), L.T("Scene.DateSub")),
+            new(SceneKind.Text, L.T("Scene.Text"), L.T("Scene.TextSub")),
+            new(SceneKind.Solid, L.T("Scene.Solid"), L.T("Scene.SolidSub")),
+            new(SceneKind.Metrics, L.T("Scene.Metrics"), L.T("Scene.MetricsSub")),
         };
         if (Directory.Exists(animationsFolder))
             foreach (var file in Directory.GetFiles(animationsFolder, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                entries.Add(new SceneEntry(SceneKind.Animation, AnimationTitle(file), "動畫", file));
-        entries.Add(new SceneEntry(SceneKind.Blank, "全黑", "關掉燈條畫面"));
+                entries.Add(new SceneEntry(SceneKind.Animation, AnimationTitle(file), L.T("Scene.AnimationSub"), file));
+        entries.Add(new SceneEntry(SceneKind.Blank, L.T("Scene.Blank"), L.T("Scene.BlankSub")));
         return entries;
     }
 
@@ -118,7 +119,7 @@ public static class SceneCatalog
     public static string AnimationTitle(string file)
     {
         string stem = System.IO.Path.GetFileNameWithoutExtension(file);
-        return stem.Equals("sakura_frames", StringComparison.OrdinalIgnoreCase) ? "櫻花動畫" : stem;
+        return stem.Equals("sakura_frames", StringComparison.OrdinalIgnoreCase) ? L.T("Scene.Sakura") : stem;
     }
 
     /// <summary>True when an entry is the one a selection refers to (files matched by name, so a moved build still finds them).</summary>

@@ -41,6 +41,7 @@ public partial class App : Application
 
             _vm = new MainViewModel(_metrics);
             _vm.ExitRequested += ExitApp;        // e.g. relaunched itself with administrator rights
+            _vm.RestartRequested += RestartApp;  // e.g. the interface language changed
             if (RestoreSessionOnStart && SessionStore.TryLoad() is { } session)
                 _vm.RestoreSession(session);   // continue exactly where the background runner was
 
@@ -101,6 +102,20 @@ public partial class App : Application
         try { SessionStore.Save(_vm.CaptureSession()); } catch { }
         CleanUp();                                  // stops the device worker -> HID handle closed
         SelfLauncher.TryStart(BackgroundHost.Argument);
+        _desktop?.Shutdown();
+    }
+
+    /// <summary>
+    /// Reopen the window (used when the interface language changes): save what the
+    /// strip shows, release the device, start again from that session, exit.
+    /// </summary>
+    private void RestartApp()
+    {
+        if (_exiting || _vm is null) return;
+        _exiting = true;
+        try { SessionStore.Save(_vm.CaptureSession()); } catch { }
+        CleanUp();                                  // HID handle closed before the new process opens it
+        SelfLauncher.TryStart(BackgroundHost.RestoreArgument);
         _desktop?.Shutdown();
     }
 
