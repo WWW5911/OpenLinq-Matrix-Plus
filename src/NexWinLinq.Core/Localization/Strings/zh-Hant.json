@@ -151,6 +151,7 @@
   "Settings.RestartNow": "立即重新開啟",
   "Settings.StartWithWindows": "開機時自動在背景執行",
   "Settings.StartWithWindowsNote": "重開機後，燈條會自動恢復上次的畫面，不用打開視窗。",
+  "Settings.StartupDisabledByWindows": "Windows 的「工作管理員 → 啟動應用程式」把它停用了，所以開機時不會執行。打開上面的開關就會重新啟用。",
   "Settings.OnClose": "關閉視窗時",
   "Settings.CloseAsk": "每次問我",
   "Settings.CloseBackground": "縮到右下角，燈條繼續顯示（建議）",

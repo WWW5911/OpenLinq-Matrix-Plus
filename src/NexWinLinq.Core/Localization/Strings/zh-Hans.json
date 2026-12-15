@@ -151,6 +151,7 @@
   "Settings.RestartNow": "立即重新打开",
   "Settings.StartWithWindows": "开机时自动在后台运行",
   "Settings.StartWithWindowsNote": "重启后，灯条会自动恢复上次的画面，不用打开窗口。",
+  "Settings.StartupDisabledByWindows": "Windows 的“任务管理器 → 启动应用”把它禁用了，所以开机时不会运行。打开上面的开关即可重新启用。",
   "Settings.OnClose": "关闭窗口时",
   "Settings.CloseAsk": "每次问我",
   "Settings.CloseBackground": "缩到右下角，灯条继续显示（推荐）",

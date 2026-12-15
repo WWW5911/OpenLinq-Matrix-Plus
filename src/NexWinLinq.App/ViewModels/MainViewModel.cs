@@ -57,6 +57,9 @@ public partial class MainViewModel : ObservableObject
     private long _renderCount;
 
     private readonly bool _sandbox;
+
+    /// <summary>Screenshot / self-test run: nothing outside the process (registry, files) is touched.</summary>
+    public bool IsSandboxed => _sandbox;
     private readonly SceneLibrary _library;
 
     /// <summary>Set by the View: pick a file to open / a place to save (null if cancelled).</summary>

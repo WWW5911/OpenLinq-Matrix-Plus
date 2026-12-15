@@ -60,6 +60,9 @@
           <StackPanel Spacing="2">
             <ToggleSwitch IsChecked="{Binding StartWithWindows}" Content="{i18n:T Settings.StartWithWindows}" OnContent="{i18n:T Common.On}" OffContent="{i18n:T Common.Off}" />
             <TextBlock Text="{i18n:T Settings.StartWithWindowsNote}" Classes="muted" />
+            <TextBlock Text="{i18n:T Settings.StartupDisabledByWindows}" Classes="muted"
+                       Foreground="{DynamicResource SakuraAccentBrush}" Margin="0,4,0,0"
+                       IsVisible="{Binding StartupDisabledByWindows}" />
           </StackPanel>
           <StackPanel Spacing="6">
             <TextBlock Text="{i18n:T Settings.OnClose}" Classes="label" />

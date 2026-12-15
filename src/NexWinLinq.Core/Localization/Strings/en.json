@@ -151,6 +151,7 @@
   "Settings.RestartNow": "Reopen now",
   "Settings.StartWithWindows": "Run in the background when Windows starts",
   "Settings.StartWithWindowsNote": "After a restart the strip shows your last scene again without opening the window.",
+  "Settings.StartupDisabledByWindows": "Windows has turned this off (Task Manager → Startup apps), so it won't run at sign-in. Turn the switch on to enable it again.",
   "Settings.OnClose": "When I close the window",
   "Settings.CloseAsk": "Ask me every time",
   "Settings.CloseBackground": "Run in the background, strip stays on (recommended)",

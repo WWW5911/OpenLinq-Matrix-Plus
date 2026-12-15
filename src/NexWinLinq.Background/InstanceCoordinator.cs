@@ -122,4 +122,40 @@ public static class StartupRegistration
         }
         catch { return false; }
     }
+
+    // Task Manager's 啟動應用程式 tab keeps its own on/off per Run entry: a 12-byte value whose
+    // first byte is odd when the user disabled it there. No value means enabled.
+    private const string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+
+    /// <summary>The entry exists but Task Manager has it turned off, so Windows will skip it.</summary>
+    public static bool IsDisabledByWindows()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey);
+            return key?.GetValue(ValueName) is byte[] { Length: > 0 } state && (state[0] & 1) == 1;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>The start-up option is in effect: the entry is there and Task Manager has not turned it off.</summary>
+    public static bool IsActive() => IsRegistered() && !IsDisabledByWindows();
+
+    /// <summary>
+    /// The user flipped the option in this program (settings window or tray menu): apply it and,
+    /// when turning it on, clear a Task Manager "disabled" mark so it really runs at the next sign-in.
+    /// Plain <see cref="Apply"/> (run at every start) leaves Task Manager's choice alone.
+    /// </summary>
+    public static bool SetByUser(bool enabled)
+    {
+        if (!Apply(enabled)) return false;
+        if (!enabled) return true;
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey, writable: true);
+            if (key?.GetValue(ValueName) is not null) key.DeleteValue(ValueName, throwOnMissingValue: false);
+            return true;
+        }
+        catch { return false; }
+    }
 }

@@ -25,10 +25,17 @@ public partial class SettingsViewModel : ObservableObject
     private readonly Action? _openLibraryFolder;
     private readonly Action? _restartForLanguage;
 
+    private readonly Action<bool>? _setStartup;
+
+    /// <param name="startupDisabledByWindows">Task Manager has turned the start-up entry off: the switch shows off.</param>
+    /// <param name="setStartup">Called when the user flips the start-up switch (before the settings are pushed).</param>
     public SettingsViewModel(AppSettings settings, Action<AppSettings> onChanged, Action restartAsAdmin, bool isElevated,
-        Action? openLibraryFolder = null, Action? restartForLanguage = null)
+        Action? openLibraryFolder = null, Action? restartForLanguage = null,
+        bool startupDisabledByWindows = false, Action<bool>? setStartup = null)
     {
         _restartForLanguage = restartForLanguage;
+        _setStartup = setStartup;
+        StartupDisabledByWindows = settings.StartWithWindows && startupDisabledByWindows;
         _settings = settings;
         _onChanged = onChanged;
         _restartAsAdmin = restartAsAdmin;
@@ -40,7 +47,7 @@ public partial class SettingsViewModel : ObservableObject
         LanguageTraditional = settings.Language == AppLanguage.TraditionalChinese;
         LanguageSimplified = settings.Language == AppLanguage.SimplifiedChinese;
         LanguageEnglish = settings.Language == AppLanguage.English;
-        StartWithWindows = settings.StartWithWindows;
+        StartWithWindows = settings.StartWithWindows && !StartupDisabledByWindows;
         CloseAsk = settings.CloseAction == CloseAction.Ask;
         CloseBackground = settings.CloseAction == CloseAction.Background;
         CloseExit = settings.CloseAction == CloseAction.Exit;
@@ -87,7 +94,16 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _closeBackground;
     [ObservableProperty] private bool _closeExit;
 
-    partial void OnStartWithWindowsChanged(bool value) => Push();
+    /// <summary>Shown under the switch: Windows (Task Manager) is keeping it off.</summary>
+    [ObservableProperty] private bool _startupDisabledByWindows;
+
+    partial void OnStartWithWindowsChanged(bool value)
+    {
+        if (_loading) return;
+        _setStartup?.Invoke(value);
+        StartupDisabledByWindows = false;
+        Push();
+    }
     partial void OnCloseAskChanged(bool value) { if (value) Push(); }
     partial void OnCloseBackgroundChanged(bool value) { if (value) Push(); }
     partial void OnCloseExitChanged(bool value) { if (value) Push(); }

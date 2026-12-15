@@ -33,7 +33,7 @@ public static class BackgroundHost
     {
         private enum ExitReason { None, OpenGui, Handoff, Exit }
 
-        private const int CmdStatus = 100, CmdOpen = 1, CmdTogglePause = 2, CmdExit = 3, CmdSwitchBase = 200;
+        private const int CmdStatus = 100, CmdOpen = 1, CmdTogglePause = 2, CmdExit = 3, CmdStartup = 4, CmdSwitchBase = 200;
         private const int ExternalHandoff = 1;
 
         private readonly Mutex _mutex;
@@ -243,7 +243,17 @@ public static class BackgroundHost
                     if (_player.IsPaused) _player.Resume(); else _player.Pause();
                     _tray?.SetTooltip(Tooltip());
                     break;
+                case CmdStartup: ToggleStartup(); break;
             }
+        }
+
+        /// <summary>開機時自動在背景執行, flipped from the tray: same effect as the switch in 設定.</summary>
+        private void ToggleStartup()
+        {
+            bool on = !StartupRegistration.IsActive();
+            if (!StartupRegistration.SetByUser(on)) return;
+            _settings = _settings with { StartWithWindows = on };
+            try { AppSettingsStore.Save(_settings); } catch { }   // the GUI shows the same choice
         }
 
         private IReadOnlyList<TrayMenuItem> MenuItems()
@@ -263,6 +273,7 @@ public static class BackgroundHost
             items.Add(new TrayMenuItem(0, L.T("Tray.SwitchTo"), Children: choices));
 
             items.Add(TrayMenuItem.Separator);
+            items.Add(new(CmdStartup, L.T("Settings.StartWithWindows"), Checked: StartupRegistration.IsActive()));
             items.Add(new(CmdExit, L.T("Tray.Exit")));
             return items;
         }

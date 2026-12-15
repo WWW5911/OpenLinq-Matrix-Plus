@@ -48,13 +48,11 @@ public partial class MainWindow : Window
     {
         var settings = new SettingsViewModel(
             vm.Settings,
-            onChanged: s =>
-            {
-                vm.UpdateSettings(s);
-                StartupRegistration.Apply(s.StartWithWindows);
-            },
+            onChanged: vm.UpdateSettings,
             restartAsAdmin: () => vm.RestartAsAdminCommand.Execute(null),
             restartForLanguage: vm.RequestRestart,
+            startupDisabledByWindows: !vm.IsSandboxed && StartupRegistration.IsDisabledByWindows(),
+            setStartup: on => { if (!vm.IsSandboxed) StartupRegistration.SetByUser(on); },
             isElevated: vm.IsElevatedProcess,
             openLibraryFolder: () =>
             {
