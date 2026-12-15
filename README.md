@@ -2,11 +2,13 @@
   <img src="docs/images/strip-sakura.gif" alt="燈條上播放的櫻花動畫" width="820">
 </p>
 
+<p align="center"><b>繁體中文</b> ｜ <a href="README.zh-CN.md">简体中文</a> ｜ <a href="README.en.md">English</a></p>
+
 <h1 align="center">OpenLinq Matrix Plus</h1>
 
 <p align="center">
   <b>Phanteks Matrix900</b> 機殼燈條（90 × 10 RGB）的 Windows 控制軟體<br>
-  八重櫻主題・全繁體中文介面・第一次用也不會迷路
+  八重櫻主題・繁體中文／简体中文／English 介面・第一次用也不會迷路
 </p>
 
 > [!NOTE]
@@ -30,7 +32,7 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 
 ## 主畫面：點一下就換
 
-<img src="docs/images/screen-main.png" alt="主畫面" width="860">
+<img src="docs/images/zh-Hant/screen-main.png" alt="主畫面" width="860">
 
 - **點一張卡片，燈條馬上換成那個畫面。** 沒有「套用」按鈕，右邊的每個調整也都即時生效。
 - 上方的預覽就是燈條真正的樣子，60 格和 30 格分開畫。
@@ -39,13 +41,13 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 
 ## 打字時就告訴你哪裡不行
 
-<img src="docs/images/screen-text-hints.png" alt="文字提示" width="860">
+<img src="docs/images/zh-Hant/screen-text-hints.png" alt="文字提示" width="860">
 
 燈條的字型只有英文大寫字母、數字和少數符號。輸入中文、小寫或太長的句子時，程式會用白話說明會發生什麼事，太長時一鍵就能改成跑馬燈。
 
 ## 動畫
 
-<img src="docs/images/screen-animation.png" alt="動畫設定" width="860">
+<img src="docs/images/zh-Hant/screen-animation.png" alt="動畫設定" width="860">
 
 - 可以**暫停**，燈條會停在目前那一格，不會跳回時鐘。
 - 播放速度可調 **每秒 0 ~ 4.5 張**。實測每秒 4 張以內很穩定，超過時燈條偶爾會卡住一下。
@@ -53,7 +55,7 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 
 ## 設計工作室：用拖的排版面
 
-<img src="docs/images/screen-studio.png" alt="設計工作室" width="860">
+<img src="docs/images/zh-Hant/screen-studio.png" alt="設計工作室" width="860">
 
 - 從左邊點一下就能加入元件：文字、時鐘、日期、跑馬燈、系統數值、系統長條、小圖示。
 - 在燈條上**拖曳移動**，**拉左右邊緣調整寬度**。區塊不會互相重疊，碰到旁邊的會停住，也會自動對齊兩條燈條的交界。
@@ -64,18 +66,19 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/screen-close-dialog.png" alt="關閉時的選擇"></td>
-    <td width="50%"><img src="docs/images/screen-settings.png" alt="設定"></td>
+    <td width="50%"><img src="docs/images/zh-Hant/screen-close-dialog.png" alt="關閉時的選擇"></td>
+    <td width="50%"><img src="docs/images/zh-Hant/screen-settings.png" alt="設定"></td>
   </tr>
 </table>
 
 - 關閉視窗時可以選擇**縮到右下角**：改由一個很小的背景程式接手（約 10 MB 記憶體），燈條繼續顯示目前的畫面，動畫也繼續播。
 - 右下角的櫻花圖示可以暫停、換成其他畫面，或打開主視窗。
 - 預設**開機時自動在背景執行**，重開機後燈條會恢復上次的畫面；在「設定」裡可以關掉。
+- **介面語言**：繁體中文、简体中文、English，預設跟隨 Windows 的顯示語言，也可以在「設定」裡指定；換語言時視窗會重新開啟，燈條上的畫面不會中斷。
 
 ## 找不到燈條時
 
-<img src="docs/images/screen-not-found.png" alt="找不到燈條" width="860">
+<img src="docs/images/zh-Hant/screen-not-found.png" alt="找不到燈條" width="860">
 
 程式會列出要檢查的地方：USB 線是否接好、官方 NexLinq 是否還開著。接好後不用重開本程式，會自動連上。
 
@@ -111,7 +114,7 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 
 | 專案 | 內容 |
 |------|------|
-| `src/NexWinLinq.Core` | 通訊協定、HID 傳輸、繪製、元件、版面合成、檔案格式。不含介面。 |
+| `src/NexWinLinq.Core` | 通訊協定、HID 傳輸、繪製、元件、版面合成、檔案格式、介面文字。不含介面。 |
 | `src/NexWinLinq.Platform.Windows` | 系統數值（CPU、GPU、記憶體、風扇）。 |
 | `src/NexWinLinq.App` | 主程式（Avalonia）：主畫面、設計工作室、設定。 |
 | `src/NexWinLinq.Background` | 背景執行的小程式（Win32 系統匣，不載入介面框架）。 |
@@ -119,16 +122,16 @@ Matrix900 由一條 **60 格**和一條 **30 格**的燈條組成，中間有實
 | `tools/NexWinLinq.Probe` | 硬體測試用的命令列工具。 |
 | `tests/NexWinLinq.Core.Tests` | 單元測試。 |
 
-原始碼的專案與命名空間沿用 `NexWinLinq.*` 這個內部名稱。
+原始碼的專案與命名空間沿用 `NexWinLinq.*` 這個內部名稱。介面文字放在 `src/NexWinLinq.Core/Localization/Strings/` 的三個 JSON 檔（`zh-Hant`、`zh-Hans`、`en`），新增文字時三個檔案都要加上同一個鍵，單元測試會檢查。
 
 ```sh
 dotnet test tests/NexWinLinq.Core.Tests                                # 單元測試
 dotnet run --project src/NexWinLinq.App -- --selftest                  # 介面冒煙測試
 dotnet run --project src/NexWinLinq.App -- --screenshot shots          # 把每個畫面輸出成 PNG
-dotnet run --project src/NexWinLinq.App -- --readme-images docs/images # 重新產生本頁的圖片
+dotnet run --project src/NexWinLinq.App -- --readme-images docs/images --lang zh-Hant   # 重新產生 README 的圖片
 ```
 
-以上三種模式都在沙盒中執行：不連接燈條，也不會寫入設定或「我的畫面」。`--readme-images` 會另外把動畫的每一格輸出到 `sakura-frames/`，再用 ffmpeg 合成 GIF（合成後可刪掉那個資料夾）：
+以上三種模式都在沙盒中執行：不連接燈條，也不會寫入設定或「我的畫面」。加上 `--lang zh-Hant`、`--lang zh-Hans` 或 `--lang en` 可以指定介面語言。`--readme-images` 把視窗截圖放在 `docs/images/<語言>/`，燈條圖片放在 `docs/images/`，並把動畫的每一格輸出到 `sakura-frames/`，再用 ffmpeg 合成 GIF（合成後可刪掉那個資料夾）：
 
 ```sh
 ffmpeg -framerate 4 -i docs/images/sakura-frames/f%03d.png \
