@@ -87,6 +87,27 @@ public sealed class SceneLibrary
         return EntryFor(target, SceneKind.Design);
     }
 
+    /// <summary>
+    /// Save an animation (frames file JSON) under a name. An animation already saved under that
+    /// name is replaced, so a design can be refined and re-saved; a design of that name is kept.
+    /// </summary>
+    public SceneEntry SaveAnimation(string name, string json)
+    {
+        FrameAnimationLoader.Load(json);                     // never store something the app cannot play
+        Directory.CreateDirectory(Folder);
+        string target = Find(name) is { Kind: SceneKind.Animation, Path: { } existing } ? existing : UniquePath(name);
+        File.WriteAllText(target, json);
+        return EntryFor(target, SceneKind.Animation);
+    }
+
+    /// <summary>The library item with exactly this name (as shown on its card), if any.</summary>
+    public SceneEntry? Find(string name)
+    {
+        string clean = Clean(name);
+        return Entries().FirstOrDefault(e => e.Path is not null
+            && string.Equals(DisplayName(e.Path), clean, StringComparison.OrdinalIgnoreCase));
+    }
+
     public SceneEntry Rename(SceneEntry entry, string newName)
     {
         if (entry.Path is null || !Contains(entry.Path)) throw new ImportException(L.T("Library.OnlyRenameMine"));

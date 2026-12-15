@@ -19,6 +19,12 @@ public sealed record AppSettings
     /// <summary>Start the tray runner at sign-in, so the panel comes back after a reboot.</summary>
     public bool StartWithWindows { get; init; } = true;
 
+    /// <summary>
+    /// 允許 AI 控制燈條: an AI assistant connected through the MCP may put designs on the strip.
+    /// Off until the person switches it on in the AI 設計 window.
+    /// </summary>
+    public bool AllowAiControl { get; init; }
+
     public WeekdayLanguage WeekdayLanguage { get; init; } = WeekdayLanguage.English;
 
     /// <summary>Last brightness the person set (1–100), or null if never touched.</summary>
