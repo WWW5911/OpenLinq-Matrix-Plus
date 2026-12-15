@@ -61,6 +61,81 @@ public class FrameAnimationTests
     }
 
     [Fact]
+    public void DarkPixelsOff_SwitchesNearBlackOff_AndKeepsTheRest()
+    {
+        string json = BuildJson(wA: 45, wB: 45, aHex: "#0E0616", bHex: "#250F1E", fps: 1);
+        var anim = FrameAnimationLoader.Load(json).WithDarkPixelsOff();
+        byte[] f = anim.DeviceFrames[0];
+        // #0E0616 (brightest channel 22) is background: off. #250F1E (37) is artwork: kept.
+        int lit = 0, off = 0;
+        for (int i = 0; i < f.Length; i += 3)
+        {
+            var px = (f[i], f[i + 1], f[i + 2]);
+            if (px == (0, 0, 0)) off++;
+            else { Assert.Equal((0x25, 0x0F, 0x1E), px); lit++; }
+        }
+        Assert.Equal(450, off);
+        Assert.Equal(450, lit);
+    }
+
+    [Fact]
+    public void DarkPixelsOff_SakuraBackgroundIsFullyOff_ArtworkUntouched()
+    {
+        string? path = FindSample("sakura_frames.json");
+        if (path is null) return;
+        var raw = FrameAnimationLoader.Load(File.ReadAllText(path));
+        var dark = raw.WithDarkPixelsOff();
+        int switchedOff = 0;
+        for (int n = 0; n < raw.Count; n++)
+        {
+            byte[] a = raw.DeviceFrames[n], b = dark.DeviceFrames[n];
+            for (int i = 0; i < a.Length; i += 3)
+            {
+                int max = Math.Max(a[i], Math.Max(a[i + 1], a[i + 2]));
+                if (max <= FrameAnimation.DarkCutoff)
+                {
+                    Assert.True(b[i] == 0 && b[i + 1] == 0 && b[i + 2] == 0);
+                    if (max > 0) switchedOff++;
+                }
+                else Assert.True(a[i] == b[i] && a[i + 1] == b[i + 1] && a[i + 2] == b[i + 2]);
+            }
+        }
+        // The near-black gradient is most of the picture (about 82% of all pixels).
+        Assert.True(switchedOff > raw.Count * Matrix900.MatrixWidth * Matrix900.MatrixHeight * 3 / 4);
+    }
+
+    [Fact]
+    public void BundledDarkSakura_IsTheOriginalWithItsBackgroundOff()
+    {
+        string? original = FindSample("sakura_frames.json"), dark = FindSample("sakura_frames_dark.json");
+        if (original is null || dark is null) return;
+        var expected = FrameAnimationLoader.Load(File.ReadAllText(original)).WithDarkPixelsOff();
+        var actual = FrameAnimationLoader.Load(File.ReadAllText(dark));
+        Assert.Equal(expected.Fps, actual.Fps);
+        Assert.Equal(expected.Count, actual.Count);
+        for (int n = 0; n < expected.Count; n++)
+            Assert.Equal(expected.DeviceFrames[n], actual.DeviceFrames[n]);
+    }
+
+    [Fact]
+    public void Catalog_ListsBothSakuraVersions_WithDistinctNames()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "openlinq-anim-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "sakura_frames.json"), "{}");
+            File.WriteAllText(Path.Combine(folder, "sakura_frames_dark.json"), "{}");
+            var sakura = SceneCatalog.BuiltInEntries(folder).Where(e => e.Kind == SceneKind.Animation).ToList();
+            Assert.Equal(2, sakura.Count);
+            Assert.Equal("櫻花動畫", sakura[0].Title);
+            Assert.Equal("櫻花動畫・背景關燈", sakura[1].Title);
+            Assert.NotEqual(sakura[0].Subtitle, sakura[1].Subtitle);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void Player_EmitsFirstFrameImmediately_WithoutDevice()
     {
         string json = BuildJson(wA: 2, wB: 88, aHex: "#FF0000", bHex: "#0000FF", fps: 12);

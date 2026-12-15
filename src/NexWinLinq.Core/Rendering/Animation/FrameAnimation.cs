@@ -24,6 +24,29 @@ public sealed class FrameAnimation
     /// <summary>Interval between frames in milliseconds, clamped to something sane.</summary>
     public int FrameIntervalMs => Fps > 0 ? Math.Max(1, (int)Math.Round(1000.0 / Fps)) : 1000;
 
+    /// <summary>
+    /// The brightest channel (0-255) at or below which a pixel counts as background.
+    /// A near-black such as #0E0616 is invisible on a monitor but still lights an LED,
+    /// so an "almost black" background glows on the strip. The bundled sakura
+    /// background tops out at 22 and its darkest artwork starts at 36.
+    /// </summary>
+    public const int DarkCutoff = 24;
+
+    /// <summary>A copy in which every pixel no brighter than <paramref name="cutoff"/> is fully off (#000000).</summary>
+    public FrameAnimation WithDarkPixelsOff(int cutoff = DarkCutoff)
+    {
+        var frames = new List<byte[]>(DeviceFrames.Count);
+        foreach (var frame in DeviceFrames)
+        {
+            var dst = (byte[])frame.Clone();
+            for (int i = 0; i + 2 < dst.Length; i += Matrix900.RgbChannels)
+                if (dst[i] <= cutoff && dst[i + 1] <= cutoff && dst[i + 2] <= cutoff)
+                    dst[i] = dst[i + 1] = dst[i + 2] = 0;
+            frames.Add(dst);
+        }
+        return new FrameAnimation { Fps = Fps, DeviceFrames = frames };
+    }
+
     /// <summary>A copy of this animation with every frame mirrored left↔right (if the device shows it reversed).</summary>
     public FrameAnimation MirroredHorizontally()
     {

@@ -94,7 +94,7 @@ public static class SceneCatalog
         };
         if (Directory.Exists(animationsFolder))
             foreach (var file in Directory.GetFiles(animationsFolder, "*.json").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                entries.Add(new SceneEntry(SceneKind.Animation, AnimationTitle(file), L.T("Scene.AnimationSub"), file));
+                entries.Add(new SceneEntry(SceneKind.Animation, AnimationTitle(file), AnimationSubtitle(file), file));
         entries.Add(new SceneEntry(SceneKind.Blank, L.T("Scene.Blank"), L.T("Scene.BlankSub")));
         return entries;
     }
@@ -116,11 +116,23 @@ public static class SceneCatalog
            ?? entries.FirstOrDefault(e => Matches(e, selection));
 
     /// <summary>A friendly name for an animation file.</summary>
-    public static string AnimationTitle(string file)
+    public static string AnimationTitle(string file) => BundledKey(file) switch
     {
-        string stem = System.IO.Path.GetFileNameWithoutExtension(file);
-        return stem.Equals("sakura_frames", StringComparison.OrdinalIgnoreCase) ? L.T("Scene.Sakura") : stem;
-    }
+        "sakura_frames" => L.T("Scene.Sakura"),
+        "sakura_frames_dark" => L.T("Scene.SakuraDark"),
+        _ => System.IO.Path.GetFileNameWithoutExtension(file),
+    };
+
+    /// <summary>The card's second line: tells the two sakura versions apart (dim background vs. LEDs off).</summary>
+    public static string AnimationSubtitle(string file) => BundledKey(file) switch
+    {
+        "sakura_frames" => L.T("Scene.SakuraSub"),
+        "sakura_frames_dark" => L.T("Scene.SakuraDarkSub"),
+        _ => L.T("Scene.AnimationSub"),
+    };
+
+    private static string BundledKey(string file)
+        => System.IO.Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
 
     /// <summary>True when an entry is the one a selection refers to (files matched by name, so a moved build still finds them).</summary>
     public static bool Matches(SceneEntry entry, SceneSelection selection)

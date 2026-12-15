@@ -33,6 +33,9 @@
     <!-- Kept beside the exe in a single-file publish: it is read from AppContext.BaseDirectory. -->
     <None Include="..\..\samples\sakura_frames.json" Link="Animations\sakura_frames.json" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- The same animation with its near-black background switched off (black = LEDs off). -->
+    <None Include="..\..\samples\sakura_frames_dark.json" Link="Animations\sakura_frames_dark.json" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>
