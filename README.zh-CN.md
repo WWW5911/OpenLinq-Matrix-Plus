@@ -2,7 +2,7 @@
   <img src="docs/images/strip-sakura.gif" alt="灯条上播放的樱花动画" width="820">
 </p>
 
-<p align="center"><a href="README.md">繁體中文</a> ｜ <b>简体中文</b> ｜ <a href="README.en.md">English</a></p>
+<p align="center"><a href="README.zh-TW.md">繁體中文</a> ｜ <b>简体中文</b> ｜ <a href="README.md">English</a></p>
 
 <h1 align="center">OpenLinq Matrix Plus</h1>
 
@@ -88,14 +88,23 @@ Matrix900 由一条 **60 格**和一条 **30 格**的灯条组成，中间有物
 
 需要 **Windows 10 / 11（x64）**。
 
-1. 安装 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)（只想运行、不想编译的话，装 .NET 9 Runtime 即可）。
-2. 编译：
+1. 从[最新版本](https://github.com/WWW5911/OpenLinq-Matrix-Plus/releases/latest)下载 `OpenLinqMatrixPlus-<版本>-win-x64.zip`。
+2. 解压到任意位置，运行 `OpenLinqMatrixPlus.exe`。无需另外安装任何东西（已包含 .NET）。
 
-   ```sh
-   dotnet build NexWinLinq.sln -c Release
-   ```
+首次运行时 Windows SmartScreen 可能提示这是未签名的程序：点击“更多信息 → 仍要运行”即可。
 
-3. 运行 `src/NexWinLinq.App/bin/Release/net9.0/OpenLinqMatrixPlus.exe`。
+<details>
+<summary>从源码编译</summary>
+
+安装 [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)，然后：
+
+```sh
+dotnet build NexWinLinq.sln -c Release
+```
+
+再运行 `src/NexWinLinq.App/bin/Release/net9.0/OpenLinqMatrixPlus.exe`。
+
+</details>
 
 **温度和风扇转速**通常需要以管理员身份运行才能读取，否则会显示“--”。程序的“设置”里有一个按钮可以用管理员身份重新打开。
 
