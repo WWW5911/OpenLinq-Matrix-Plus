@@ -6,6 +6,10 @@ panel directly. It speaks newline-delimited JSON-RPC 2.0 over **stdio**.
 
 ## Build / run
 
+`openlinq-mcp.exe` ships next to `OpenLinqMatrixPlus.exe` in every
+[release](https://github.com/WWW5911/OpenLinq-Matrix-Plus/releases/latest) zip.
+To build it yourself:
+
 ```sh
 dotnet build src/NexWinLinq.Mcp -c Release
 # the executable is   src/NexWinLinq.Mcp/bin/Release/net9.0/openlinq-mcp.exe

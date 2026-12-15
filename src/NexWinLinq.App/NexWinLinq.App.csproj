@@ -30,7 +30,9 @@
 
   <!-- Built-in animations shown as cards on the main screen. -->
   <ItemGroup>
-    <None Include="..\..\samples\sakura_frames.json" Link="Animations\sakura_frames.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Kept beside the exe in a single-file publish: it is read from AppContext.BaseDirectory. -->
+    <None Include="..\..\samples\sakura_frames.json" Link="Animations\sakura_frames.json" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

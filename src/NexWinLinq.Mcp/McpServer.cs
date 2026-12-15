@@ -13,7 +13,9 @@ namespace NexWinLinq.Mcp;
 public sealed class McpServer
 {
     public const string ServerName = "openlinq-matrix-plus";
-    public const string ServerVersion = "0.1.0";
+    /// <summary>The release version, from Directory.Build.props.</summary>
+    public static readonly string ServerVersion =
+        typeof(McpServer).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
     private const string DefaultProtocolVersion = "2024-11-05";
 
     private readonly ToolRegistry _tools;
